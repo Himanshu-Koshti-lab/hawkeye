@@ -72,6 +72,8 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       HAWKEYE_DATA_DIR: /data
+      # Local development stack: the Consumers screen can run test consumers.
+      HAWKEYE_DEV_CONSUMERS: "true"
     volumes: [hawkeye-data:/data]
     healthcheck:
       # bash for /dev/tcp: the JRE image has no curl or wget.

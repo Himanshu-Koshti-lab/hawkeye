@@ -140,6 +140,38 @@ export interface GroupLag {
   partitions: PartitionLag[]
 }
 
+export type DevStatus = 'STARTING' | 'RUNNING' | 'STOPPED' | 'FAILED'
+
+/** A test consumer running inside Hawkeye (development only). */
+export interface DevConsumer {
+  id: string
+  clusterId: string
+  topic: string
+  groupId: string
+  clientId: string
+  offsetReset: 'earliest' | 'latest'
+  delayMs: number
+  status: DevStatus
+  startedAt: string
+  stoppedAt: string | null
+  consumed: number
+  bytes: number
+  /** Messages per second over the last 5 seconds. */
+  rate: number
+  /** Messages read in each of the last 60 full seconds, oldest first. */
+  history: number[]
+  /** Epoch second just after the last history entry. */
+  historyEnd: number
+  lag: number | null
+  partitions: { partition: number; consumed: number; lastOffset: number | null; lag: number | null }[]
+  latencyAvgMs: number | null
+  latencyMaxMs: number | null
+  rebalances: number
+  errors: number
+  lastError: string | null
+  last: Message | null
+}
+
 async function request<T>(method: string, path: string, json?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -208,6 +240,12 @@ export const api = {
     request<ProduceResult>('POST', `${t(id, topic)}/messages`, body),
   tailUrl: (id: string, topic: string, partition: number | null) =>
     `${t(id, topic)}/messages/stream${partition === null ? '' : `?partition=${partition}`}`,
+
+  devConsumers: () => get<{ enabled: boolean; consumers: DevConsumer[] }>('/api/dev/consumers'),
+  startDevConsumer: (body: { clusterId: string; topic: string; groupId: string; offsetReset: 'earliest' | 'latest'; delayMs: number }) =>
+    request<DevConsumer>('POST', '/api/dev/consumers', body),
+  stopDevConsumer: (id: string) => request<void>('POST', `/api/dev/consumers/${e(id)}/stop`),
+  removeDevConsumer: (id: string) => request<void>('DELETE', `/api/dev/consumers/${e(id)}`),
 
   groups: (id: string) => get<GroupSummary[]>(`${c(id)}/groups`),
   group: (id: string, group: string) => get<GroupDetail>(`${c(id)}/groups/${e(group)}`),
