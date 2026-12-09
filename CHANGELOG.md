@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Collapsible sidebar: the button by the logo or the `[` key folds it to a 56px icon rail (views as icons, clusters
+  as initials with their health dot, a one-button theme toggle; names as tooltips). Kept in the browser. Below 820px
+  the collapsed rail stays visible.
 - Consumers screen (development): start test consumers in a consumer group on a topic (earliest / latest, optional
   delay per message, several instances) and watch each one live: consumed, messages/second with a 60 s chart, lag,
   bytes, produce-to-read latency, rebalances, assigned partitions and the last message. Stop, remove, add instances.

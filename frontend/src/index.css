@@ -215,7 +215,34 @@ textarea { resize: vertical; line-height: 1.5; }
    Shell: sidebar + workspace
    ============================================================ */
 .shell { display: flex; height: 100%; }
-.sidebar { flex: 0 0 248px; display: flex; flex-direction: column; min-height: 0; background: var(--rail); border-right: 1px solid var(--line-soft); }
+.sidebar { flex: 0 0 248px; display: flex; flex-direction: column; min-height: 0; background: var(--rail); border-right: 1px solid var(--line-soft); overflow: hidden; transition: flex-basis .18s ease; }
+.sb-brand-text { flex: 1; min-width: 0; white-space: nowrap; }
+.sb-toggle { padding: 5px; display: grid; place-items: center; margin-right: -6px; }
+.cluster-initials { display: none; }
+.sb-none { padding: 6px 10px; }
+
+/* ---- collapsed: an icon rail; names stay as tooltips ---- */
+.sidebar.collapsed { flex-basis: 56px; }
+.sidebar.collapsed .sb-brand { flex-direction: column; gap: 10px; padding: 14px 0 12px; }
+.sidebar.collapsed .sb-toggle { margin: 0; }
+.sidebar.collapsed .sb-brand-text,
+.sidebar.collapsed .nav-label,
+.sidebar.collapsed .nav-num,
+.sidebar.collapsed .nav-extra,
+.sidebar.collapsed .sb-section > span,
+.sidebar.collapsed .sb-none { display: none; }
+.sidebar.collapsed .sb-section { justify-content: center; padding: 8px 0 6px; border-top: 1px solid var(--line-soft); margin: 0 10px; }
+.sidebar.collapsed .sb-section button { padding: 1px 8px; }
+.sidebar.collapsed .sb-nav { padding: 0 8px 10px; }
+.sidebar.collapsed .nav-item { justify-content: center; padding: 8px 0; gap: 0; }
+.sidebar.collapsed .nav-glyph { width: auto; font-size: 14px; }
+/* A cluster: its initials, with the health dot on the corner. */
+.sidebar.collapsed .nav-item.cluster .cluster-initials { display: grid; place-items: center; width: 28px; height: 24px; border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; background: var(--card2); border: 1px solid var(--line); color: var(--text2); }
+.sidebar.collapsed .nav-item.cluster.active .cluster-initials { color: var(--accent-text); border-color: var(--accent-line); }
+.sidebar.collapsed .nav-item.cluster .nav-glyph { position: absolute; top: 3px; right: 4px; }
+.sidebar.collapsed .nav-item.cluster .dot { width: 7px; height: 7px; }
+.sidebar.collapsed .sb-foot { align-items: center; padding: 10px 0 12px; }
+.theme-toggle { display: grid; place-items: center; padding: 7px; }
 .sb-brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 18px; }
 .sb-title { font-weight: 700; font-size: 15px; letter-spacing: .2px; color: var(--heading); }
 .sb-sub { font-size: 11px; color: var(--muted); }
@@ -395,12 +422,12 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; 
 
 @media (max-width: 1280px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1100px) {
-  .sidebar { flex-basis: 210px; }
+  .sidebar:not(.collapsed) { flex-basis: 210px; }
   .main.split { flex-direction: column; }
   .main.split .list { flex: 0 0 35%; }
   .msg-detail-inner { grid-template-columns: 1fr; }
 }
-@media (max-width: 820px) { .sidebar { display: none; } }
+@media (max-width: 820px) { .sidebar { display: none; } .sidebar.collapsed { display: flex; } }
 @media (max-width: 1280px) { .hide-narrow { display: none; } }
 
 /* ============================================================
@@ -437,3 +464,4 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; 
 .spark-cross { stroke: var(--line-hover); stroke-width: 1; }
 .spark-dot { fill: var(--accent); stroke: var(--card2); stroke-width: 2; }
 @media (max-width: 1100px) { .dc-body { grid-template-columns: 1fr; } .main:has(.dc-form) { flex-direction: column; } .dc-form { flex: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }

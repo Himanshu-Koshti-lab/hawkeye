@@ -42,6 +42,26 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
   )
 }
 
+/** One button that flips the theme: for the collapsed sidebar, where the two-way switch does not fit. */
+export function ThemeToggle() {
+  const [theme, setTheme] = useState<Theme>(current)
+  const next: Theme = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      className="icon theme-toggle"
+      onClick={() => {
+        apply(next)
+        setTheme(next)
+      }}
+      title={`Switch to ${next} theme`}
+      aria-label={`Switch to ${next} theme`}
+    >
+      {theme === 'dark' ? <Moon /> : <Sun />}
+    </button>
+  )
+}
+
 const icon = { width: 13, height: 13, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, 'aria-hidden': true }
 
 function Moon() {
