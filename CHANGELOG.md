@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Configs (topic and broker) are grouped by the dots in their names: `segment.bytes` and `segment.ms` sit under a
+  folding `segment` group. Single-branch prefixes merge (`local.retention`), groups of one config are not made,
+  each group shows how many configs it holds and how many are set. Searching or "not default only" opens every
+  group with a match; "Expand all" / "Collapse all" in the toolbar.
+
 ## 0.1.0 — 2026-12-09
 
 First release.

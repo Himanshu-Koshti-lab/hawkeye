@@ -352,8 +352,19 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; 
 .cfg-table td { vertical-align: top; overflow-wrap: anywhere; }
 .cfg-table .c-name { width: 44%; }
 .cfg-table .c-src { width: 140px; }
-.cfg-table .c-act { width: 112px; text-align: right; white-space: nowrap; }
+.cfg-table .c-act { width: 140px; text-align: right; white-space: nowrap; }
 .cfg-name { font-weight: 500; }
+/* Config groups (log → cleaner → …): a folding row per dotted prefix. */
+.cfg-group { cursor: pointer; user-select: none; }
+.cfg-group td { background: var(--card2); padding-top: 6px; padding-bottom: 6px; }
+.cfg-group:hover td { background: var(--raise); }
+.cfg-group .caret { margin-right: 6px; vertical-align: -1px; }
+.cfg-group-name { font-weight: 600; color: var(--heading); }
+.cfg-group-name::after { content: '.'; color: var(--faint); font-weight: 400; }
+.cfg-group-count { margin: 0 8px 0 10px; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.caret { display: inline-block; width: 12px; height: 12px; position: relative; transition: transform .12s; }
+.caret::before { content: ''; position: absolute; left: 2.5px; top: 3px; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); }
+.caret.open { transform: rotate(90deg); }
 .cfg-doc { font-size: 11px; color: var(--faint); margin-top: 3px; max-width: 520px; white-space: normal; line-height: 1.45; }
 .cfg-value { word-break: break-all; color: var(--text2); }
 .cfg-value.override { color: var(--heading); font-weight: 600; }

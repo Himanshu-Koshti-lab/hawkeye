@@ -17,7 +17,7 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 | **Messages** | Read the newest or oldest messages, from an offset or from a time, per partition or all. Search key, value and headers. JSON values are pretty-printed and colour-coded, and binary data is shown as base64. **Live** mode streams new messages as they arrive (server-sent events). |
 | **Produce** | Send a key, value, headers and partition (or let the key choose). Count > 1 sends a batch, and `{{n}}` becomes 1, 2, … for test data. |
 | **Partitions** | Leader, replicas (out-of-sync ones marked), ISR, earliest and latest offsets per partition. |
-| **Topic configs** | Every config with its source; edit or reset the overrides. |
+| **Topic configs** | Every config with its source, grouped by name (`segment.bytes`, `segment.ms` → `segment` → `bytes`, `ms`) in folding groups; edit or reset the overrides. Broker configs are grouped the same way. |
 | **Consumer groups** | State, members, assigned partitions and lag per partition. Reset an inactive group to the earliest or latest offset, or delete it. Each topic also has a **Consumers** tab listing the groups that read it. |
 
 <details>

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import type { ConfigItem } from '../api'
 import { duration, errorText } from '../format'
 import { usePoll } from '../hooks'
-import {Highlight, SearchBox, type Notify } from './ui'
+import { buildTree, groupPaths, visibleRows } from '../configTree'
+import { Highlight, SearchBox, type Notify } from './ui'
 
 interface Props {
   load: () => Promise<ConfigItem[]>
@@ -14,13 +15,17 @@ interface Props {
   overrideSource: string
 }
 
-/** Topic or broker configs: search, "overrides only", inline edit and reset. */
+/**
+ * Topic or broker configs grouped by the dots in their names (log → cleaner → threads), groups folded until opened.
+ * Search, "not default only", inline edit and reset. While searching, every group with a match is open.
+ */
 export default function ConfigTable({ load, save, editable, notify, overrideSource }: Props) {
   const configs = usePoll(load, [])
   const [q, setQ] = useState('')
   const [onlyOverrides, setOnlyOverrides] = useState(false)
   const [editing, setEditing] = useState<{ name: string; value: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [opened, setOpened] = useState<Set<string>>(new Set())
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -28,6 +33,20 @@ export default function ConfigTable({ load, save, editable, notify, overrideSour
       (c) => (!onlyOverrides || !c.isDefault) && (!needle || c.name.includes(needle) || (c.value ?? '').toLowerCase().includes(needle)),
     )
   }, [configs.data, q, onlyOverrides])
+
+  const tree = useMemo(() => buildTree(list), [list])
+  const allGroups = useMemo(() => groupPaths(tree), [tree])
+  // Searching or filtering leaves few configs: show them all, no clicking needed.
+  const filtering = q.trim() !== '' || onlyOverrides
+  const isOpen = (path: string) => filtering || opened.has(path)
+  const rows = visibleRows(tree, isOpen)
+  const toggle = (path: string) =>
+    setOpened((prev) => {
+      const next = new Set(prev)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
 
   const apply = async (name: string, value: string | null) => {
     setBusy(true)
@@ -52,6 +71,11 @@ export default function ConfigTable({ load, save, editable, notify, overrideSour
           not default only
         </label>
         <div className="spacer" />
+        {!filtering && allGroups.length > 0 && (
+          <button className="tiny" onClick={() => setOpened(opened.size ? new Set() : new Set(allGroups))}>
+            {opened.size ? 'Collapse all' : 'Expand all'}
+          </button>
+        )}
         <span className="muted small">{list.length} configs</span>
       </div>
       {configs.error && <div className="banner bad">{configs.error}</div>}
@@ -66,14 +90,35 @@ export default function ConfigTable({ load, save, editable, notify, overrideSour
             </tr>
           </thead>
           <tbody>
-            {list.map((c) => {
+            {rows.map(({ node, depth }) => {
+              const indent = { paddingLeft: 10 + depth * 20 }
+              if (node.kind === 'group') {
+                const open = isOpen(node.path)
+                return (
+                  <tr key={`g:${node.path}`} className="cfg-group" onClick={() => !filtering && toggle(node.path)} aria-expanded={open}>
+                    <td colSpan={4} style={indent}>
+                      <span className={`caret ${open ? 'open' : ''}`} />
+                      <span className="cfg-group-name" title={node.path}>
+                        <Highlight text={node.label} q={q.trim()} />
+                      </span>
+                      <span className="cfg-group-count">{node.count}</span>
+                      {node.changed > 0 && (
+                        <span className="tag accent" title="Configs in this group that are not at their default">
+                          {node.changed} set
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              }
+              const c = node.item
               const isEditing = editing?.name === c.name
               const human = duration(c.name.endsWith('.ms') ? c.value : null)
               return (
                 <tr key={c.name}>
-                  <td>
-                    <div className="cfg-name">
-                      <Highlight text={c.name} q={q.trim()} />
+                  <td style={indent}>
+                    <div className="cfg-name" title={c.name}>
+                      <Highlight text={node.label} q={q.trim()} />
                     </div>
                     {c.documentation && <div className="cfg-doc">{c.documentation}</div>}
                   </td>
