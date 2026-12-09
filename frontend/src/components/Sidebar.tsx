@@ -1,8 +1,8 @@
 import type { Cluster } from '../api'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'topics' | 'brokers' | 'groups' | 'consumers'
+export type View = 'topics' | 'brokers' | 'produce' | 'messages' | 'groups' | 'consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -16,11 +16,34 @@ interface Props {
   counts: { topics?: number; brokers?: number }
 }
 
-const NAV: { id: View; label: string; glyph: string }[] = [
-  { id: 'topics', label: 'Topics', glyph: '≡' },
-  { id: 'brokers', label: 'Brokers', glyph: '◫' },
-  { id: 'groups', label: 'Consumer groups', glyph: '⧉' },
-  { id: 'consumers', label: 'Consumers', glyph: '▷' },
+interface NavItem {
+  id: View
+  label: string
+  glyph: string
+  hint: string
+}
+
+/** Grouped by what a developer is doing: running Kafka, writing to it, reading from it. */
+const GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Kafka management',
+    items: [
+      { id: 'topics', label: 'Topics', glyph: '≡', hint: 'Create, configure, purge and delete topics' },
+      { id: 'brokers', label: 'Brokers', glyph: '◫', hint: 'Brokers, controller and broker configs' },
+    ],
+  },
+  {
+    label: 'Producer',
+    items: [{ id: 'produce', label: 'Produce messages', glyph: '↥', hint: 'Send messages to a topic' }],
+  },
+  {
+    label: 'Consumer',
+    items: [
+      { id: 'messages', label: 'Browse messages', glyph: '↧', hint: 'Read or live-tail a topic' },
+      { id: 'groups', label: 'Consumer groups', glyph: '⧉', hint: 'Groups, members, lag; reset offsets' },
+      { id: 'consumers', label: 'Test consumers', glyph: '▷', hint: 'Consumers for development, with stats' },
+    ],
+  },
 ]
 
 const KEY = 'hawkeye.sidebar'
@@ -40,7 +63,7 @@ function initials(name: string) {
 }
 
 /**
- * Left rail: brand, views, clusters, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
+ * Left rail: brand, cluster switcher, views grouped as Kafka management / Producer / Consumer, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
  * this browser. Collapsed, every item keeps its name as a tooltip.
  */
 export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView, counts }: Props) {
@@ -87,64 +110,133 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
         </button>
       </div>
 
-      <div className="sb-section">
-        <span>View</span>
-      </div>
-      <nav className="sb-nav" aria-label="View">
-        {NAV.map((n) => (
-          <button
-            key={n.id}
-            className={`nav-item ${view === n.id ? 'active' : ''}`}
-            onClick={() => onView(n.id)}
-            disabled={!current}
-            title={tip(n.id === 'consumers' ? `${n.label} (dev)` : n.label)}
-            aria-label={n.label}
-          >
-            <span className="nav-glyph">{n.glyph}</span>
-            <span className="nav-label">{n.label}</span>
-            {(n.id === 'topics' || n.id === 'brokers') && <span className="nav-num">{counts[n.id] ?? ''}</span>}
-            {n.id === 'consumers' && (
-              <span className="tag accent nav-extra" title="Test consumers for development">
-                dev
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
+      <ClusterSwitcher clusters={clusters} current={current} health={health} onPick={onPick} onAdd={onAdd} />
 
-      <div className="sb-section">
-        <span>Clusters</span>
-        <button className="tiny" onClick={onAdd} title="Add a Kafka cluster by its bootstrap servers" aria-label="Add cluster">
-          {collapsed ? '+' : '+ Add'}
-        </button>
-      </div>
-      <nav className="sb-nav grow" aria-label="Clusters">
-        {clusters.length === 0 && <div className="muted small sb-none">None yet</div>}
-        {clusters.map((c) => (
-          <button
-            key={c.id}
-            className={`nav-item cluster ${c.id === current ? 'active' : ''}`}
-            onClick={() => onPick(c.id)}
-            title={collapsed ? `${c.name} · ${c.bootstrapServers}${c.readOnly ? ' · read-only' : ''}` : c.bootstrapServers}
-            aria-label={c.name}
-          >
-            <span className="nav-glyph">
-              <span className={`dot ${c.id === current ? health : 'none'}`} />
-            </span>
-            <span className="cluster-initials" aria-hidden="true">
-              {initials(c.name)}
-            </span>
-            <span className="nav-label">
-              {c.name}
-              <span className="nav-sub">{c.bootstrapServers}</span>
-            </span>
-            {c.readOnly && <span className="tag nav-extra">ro</span>}
-          </button>
+      <div className="sb-groups">
+        {GROUPS.map((g) => (
+          <div key={g.label} className="sb-group">
+            <div className="sb-section">
+              <span>{g.label}</span>
+            </div>
+            <nav className="sb-nav" aria-label={g.label}>
+              {g.items.map((n) => (
+                <button
+                  key={n.id}
+                  className={`nav-item ${view === n.id ? 'active' : ''}`}
+                  onClick={() => onView(n.id)}
+                  disabled={!current}
+                  title={collapsed ? `${g.label} · ${n.label}` : n.hint}
+                  aria-label={n.label}
+                >
+                  <span className="nav-glyph">{n.glyph}</span>
+                  <span className="nav-label">{n.label}</span>
+                  {(n.id === 'topics' || n.id === 'brokers') && <span className="nav-num">{counts[n.id] ?? ''}</span>}
+                  {n.id === 'consumers' && <span className="tag accent nav-extra">dev</span>}
+                </button>
+              ))}
+            </nav>
+          </div>
         ))}
-      </nav>
+      </div>
 
       <div className="sb-foot">{collapsed ? <ThemeToggle /> : <ThemeSwitch />}</div>
     </aside>
+  )
+}
+
+/**
+ * The current cluster under the logo; click to switch to another or add one. The list opens in place (the sidebar
+ * clips overflow) and closes on a pick, Escape or a click elsewhere.
+ */
+function ClusterSwitcher({
+  clusters,
+  current,
+  health,
+  onPick,
+  onAdd,
+}: Pick<Props, 'clusters' | 'current' | 'health' | 'onPick' | 'onAdd'>) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const active = clusters.find((c) => c.id === current)
+
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+
+  return (
+    <div className={`sb-cluster ${open ? 'open' : ''}`} ref={ref}>
+      <div className="sb-section">
+        <span>Cluster</span>
+      </div>
+      <button
+        className="nav-item cluster switcher"
+        onClick={() => (clusters.length ? setOpen((o) => !o) : onAdd())}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        title={active ? `${active.name} · ${active.bootstrapServers}${active.readOnly ? ' · read-only' : ''} (click to switch)` : 'Add a cluster'}
+      >
+        <span className="nav-glyph">
+          <span className={`dot ${active ? health : 'none'}`} />
+        </span>
+        <span className="cluster-initials" aria-hidden="true">
+          {active ? initials(active.name) : '+'}
+        </span>
+        <span className="nav-label">
+          {active?.name ?? 'Add a cluster'}
+          {active && <span className="nav-sub">{active.bootstrapServers}</span>}
+        </span>
+        {active?.readOnly && <span className="tag nav-extra">ro</span>}
+        {active && <span className="nav-extra caret">{open ? '▴' : '▾'}</span>}
+      </button>
+      {open && (
+        <div className="sb-cluster-list" role="listbox" aria-label="Clusters">
+          {clusters.map((c) => (
+            <button
+              key={c.id}
+              role="option"
+              aria-selected={c.id === current}
+              className={`nav-item cluster ${c.id === current ? 'active' : ''}`}
+              onClick={() => {
+                onPick(c.id)
+                setOpen(false)
+              }}
+              title={`${c.name} · ${c.bootstrapServers}${c.readOnly ? ' · read-only' : ''}`}
+            >
+              <span className="nav-glyph">
+                <span className={`dot ${c.id === current ? health : 'none'}`} />
+              </span>
+              <span className="cluster-initials" aria-hidden="true">
+                {initials(c.name)}
+              </span>
+              <span className="nav-label">
+                {c.name}
+                <span className="nav-sub">{c.bootstrapServers}</span>
+              </span>
+              {c.readOnly && <span className="tag nav-extra">ro</span>}
+            </button>
+          ))}
+          <button
+            className="nav-item add-cluster-item"
+            onClick={() => {
+              setOpen(false)
+              onAdd()
+            }}
+            title="Add a Kafka cluster by its bootstrap servers"
+          >
+            <span className="nav-glyph">+</span>
+            <span className="nav-label">Add cluster</span>
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 

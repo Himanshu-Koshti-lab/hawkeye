@@ -7,10 +7,11 @@ import BrokersView from './components/BrokersView'
 import ConsumersView from './components/ConsumersView'
 import GroupsView from './components/GroupsView'
 import Sidebar, { type View } from './components/Sidebar'
+import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Stat, Toast, type Notify } from './components/ui'
 
-const VIEWS: View[] = ['topics', 'brokers', 'groups', 'consumers']
+const VIEWS: View[] = ['topics', 'brokers', 'produce', 'messages', 'groups', 'consumers']
 
 export default function App() {
   const clusters = usePoll(api.clusters, [])
@@ -34,7 +35,7 @@ export default function App() {
   const pick = (next: string) => {
     if (next === id) return
     // The selected topic / group / broker belong to the old cluster.
-    writeQuery({ t: '', g: '', b: '' })
+    writeQuery({ t: '', g: '', b: '', tp: '' })
     setClusterId(next)
   }
 
@@ -118,6 +119,7 @@ export default function App() {
 
         {cluster && !unreachable && view === 'topics' && <TopicsView key={id} cluster={cluster} notify={notify} onChange={overview.refresh} />}
         {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={cluster} overview={o} notify={notify} />}
+        {cluster && !unreachable && (view === 'produce' || view === 'messages') && <TopicWorkbench key={id + view} cluster={cluster} mode={view} notify={notify} />}
         {cluster && !unreachable && view === 'groups' && <GroupsView key={id} cluster={cluster} notify={notify} />}
         {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={cluster} notify={notify} />}
       </main>
