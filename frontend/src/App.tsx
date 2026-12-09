@@ -4,12 +4,13 @@ import { bytes, count } from './format'
 import { readQuery, usePoll, writeQuery } from './hooks'
 import AddClusterDialog from './components/AddClusterDialog'
 import BrokersView from './components/BrokersView'
+import ConsumersView from './components/ConsumersView'
 import GroupsView from './components/GroupsView'
 import Sidebar, { type View } from './components/Sidebar'
 import TopicsView from './components/TopicsView'
 import { Confirm, Stat, Toast, type Notify } from './components/ui'
 
-const VIEWS: View[] = ['topics', 'brokers', 'groups']
+const VIEWS: View[] = ['topics', 'brokers', 'groups', 'consumers']
 
 export default function App() {
   const clusters = usePoll(api.clusters, [])
@@ -118,6 +119,7 @@ export default function App() {
         {cluster && !unreachable && view === 'topics' && <TopicsView key={id} cluster={cluster} notify={notify} onChange={overview.refresh} />}
         {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={cluster} overview={o} notify={notify} />}
         {cluster && !unreachable && view === 'groups' && <GroupsView key={id} cluster={cluster} notify={notify} />}
+        {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={cluster} notify={notify} />}
       </main>
 
       {adding && (

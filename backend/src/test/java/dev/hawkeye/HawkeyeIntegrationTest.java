@@ -38,6 +38,7 @@ class HawkeyeIntegrationTest {
 	@DynamicPropertySource
 	static void kafka(DynamicPropertyRegistry r) {
 		r.add("hawkeye.data-dir", () -> "");
+		r.add("hawkeye.dev-consumers.enabled", () -> "true");
 		r.add("hawkeye.clusters[0].id", () -> "test");
 		r.add("hawkeye.clusters[0].name", () -> "test");
 		r.add("hawkeye.clusters[0].bootstrap-servers", KAFKA::getBootstrapServers);
@@ -159,5 +160,52 @@ class HawkeyeIntegrationTest {
 	void addingAnUnreachableClusterFails() throws Exception {
 		Res r = call("POST", "/api/clusters", "{\"name\":\"ghost\",\"bootstrapServers\":\"localhost:1\"}");
 		assertThat(r.status()).isEqualTo(502);
+	}
+
+	@Test
+	@Order(8)
+	void devConsumerReadsAndCommits() throws Exception {
+		call("POST", "/api/clusters/test/topics", "{\"name\":\"dev-topic\",\"partitions\":2,\"replicationFactor\":1}");
+		call("POST", "/api/clusters/test/topics/dev-topic/messages", "{\"key\":\"k{{n}}\",\"value\":\"v{{n}}\",\"count\":40}");
+
+		Res started = call("POST", "/api/dev/consumers",
+				"{\"clusterId\":\"test\",\"topic\":\"dev-topic\",\"groupId\":\"dev-group\",\"offsetReset\":\"earliest\"}");
+		assertThat(started.status()).isEqualTo(201);
+		String id = started.body().get("id").asString();
+
+		JsonNode me = null;
+		for (int i = 0; i < 60; i++) {
+			for (JsonNode c : call("GET", "/api/dev/consumers", null).body().get("consumers")) {
+				if (c.get("id").asString().equals(id)) {
+					me = c;
+				}
+			}
+			if (me != null && me.get("consumed").asLong() == 40 && me.get("lag").isNumber()) {
+				break;
+			}
+			Thread.sleep(500);
+		}
+		assertThat(me.get("status").asString()).isEqualTo("RUNNING");
+		assertThat(me.get("consumed").asLong()).isEqualTo(40);
+		assertThat(me.get("lag").asLong()).isZero();
+		assertThat(me.get("partitions").size()).isEqualTo(2);
+		assertThat(me.get("last").get("value").asString()).startsWith("v");
+
+		assertThat(call("POST", "/api/dev/consumers/" + id + "/stop", null).status()).isEqualTo(204);
+		for (int i = 0; i < 20; i++) {
+			if (call("GET", "/api/clusters/test/groups/dev-group", null).body().get("lag").isNumber()) {
+				break;
+			}
+			Thread.sleep(500);
+		}
+		// It committed as it went: the group shows up with no lag.
+		Res group = call("GET", "/api/clusters/test/groups/dev-group", null);
+		assertThat(group.body().get("lag").asLong()).isZero();
+
+		assertThat(call("POST", "/api/dev/consumers",
+				"{\"clusterId\":\"ro\",\"topic\":\"dev-topic\",\"groupId\":\"g\"}").status()).isEqualTo(403);
+		assertThat(call("POST", "/api/dev/consumers",
+				"{\"clusterId\":\"test\",\"topic\":\"missing\",\"groupId\":\"g\"}").status()).isEqualTo(404);
+		assertThat(call("DELETE", "/api/dev/consumers/" + id, null).status()).isEqualTo(204);
 	}
 }

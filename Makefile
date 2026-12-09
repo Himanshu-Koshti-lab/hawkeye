@@ -16,12 +16,12 @@ kafka-reset:
 
 ## Local development: `make kafka`, then `make backend` and `make frontend` in two terminals, open http://localhost:5174
 backend:
-	cd backend && ./mvnw spring-boot:run
+	cd backend && HAWKEYE_DEV_CONSUMERS=true ./mvnw spring-boot:run
 
 frontend:
 	cd frontend && npm install && npm run dev
 
-## Single jar with the UI bundled in: java -jar backend/target/hawkeye-*.jar, open http://localhost:8095
+## Single jar (development consumers off; HAWKEYE_DEV_CONSUMERS=true to switch them on) with the UI bundled in: java -jar backend/target/hawkeye-*.jar, open http://localhost:8095
 build:
 	cd frontend && npm ci && npm run build
 	cd backend && ./mvnw -q -DskipTests package

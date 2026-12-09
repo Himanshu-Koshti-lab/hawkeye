@@ -140,6 +140,25 @@ public class ClusterRegistry {
 		return new KafkaConsumer<>(p);
 	}
 
+	/**
+	 * A consumer in a consumer group, for the development consumers: it subscribes, gets partitions assigned by the
+	 * group and commits its offsets every second, like an application would. The caller closes it.
+	 */
+	public KafkaConsumer<byte[], byte[]> groupConsumer(String id, String groupId, String clientId, String offsetReset,
+			int maxPollRecords) {
+		Properties p = base(writable(id));
+		p.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class.getName());
+		p.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class.getName());
+		p.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
+		p.put(ConsumerConfig.CLIENT_ID_CONFIG, clientId);
+		p.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, offsetReset);
+		p.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "true");
+		p.put(ConsumerConfig.AUTO_COMMIT_INTERVAL_MS_CONFIG, "1000");
+		p.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, String.valueOf(maxPollRecords));
+		p.put(ConsumerConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, (int) props.apiTimeout().toMillis());
+		return new KafkaConsumer<>(p);
+	}
+
 	/** A throwaway Admin with a short timeout, to check a cluster answers before it is added. */
 	public Admin probe(String bootstrapServers, Duration timeout) {
 		Properties p = new Properties();

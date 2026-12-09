@@ -18,6 +18,7 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 | **Produce** | Send a key, value, headers and partition (or let the key choose). Count > 1 sends a batch, and `{{n}}` becomes 1, 2, … for test data. |
 | **Partitions** | Leader, replicas (out-of-sync ones marked), ISR, earliest and latest offsets per partition. |
 | **Topic configs** | Every config with its source; edit or reset the overrides. |
+| **Consumers** (dev) | Start test consumers in a group on a topic, from the earliest or latest offset, optionally slowed down per message. Each one shows what it reads, live: messages consumed, messages/second with a 60-second chart, lag, data read, latency from produce to read, rebalances, its partitions and the last message. Add instances to a group to watch partitions being shared out; stop and remove them. Off unless `HAWKEYE_DEV_CONSUMERS=true` (`make backend` and docker compose set it). |
 | **Consumer groups** | State, members, assigned partitions and lag per partition. Reset an inactive group to the earliest or latest offset, or delete it. Each topic also has a **Consumers** tab listing the groups that read it. |
 
 <details>
@@ -27,6 +28,7 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 | --- | --- |
 | ![Partitions](docs/screenshots/02-partitions.png) | ![Produce](docs/screenshots/03-produce-light.png) |
 | ![Brokers](docs/screenshots/04-brokers.png) | ![Consumer groups](docs/screenshots/05-consumer-groups-light.png) |
+| ![Development consumers](docs/screenshots/06-dev-consumers.png) | |
 
 </details>
 
@@ -60,6 +62,7 @@ Other targets: `make test` (backend tests, which start their own Kafka in Docker
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:19092,localhost:29092,localhost:39092` | The built-in `local` cluster |
 | `KAFKA_CLUSTER_NAME` / `KAFKA_READ_ONLY` | `local` / `false` | Its name, and whether it is read-only |
 | `HAWKEYE_DATA_DIR` | `~/.hawkeye` (`/data` in Docker) | Where clusters added in the UI are saved; empty = keep them in memory only |
+| `HAWKEYE_DEV_CONSUMERS` | `false` (`true` in `make backend` and docker compose) | The Consumers screen's test consumers. They join real groups and commit offsets: leave off on shared clusters. At most 20 run at once. |
 | `HAWKEYE_MAX_MESSAGES` | `500` | The most messages one read returns |
 | `HAWKEYE_MAX_SCAN` | `5000` | Records searched per partition by one search |
 | `HAWKEYE_API_TIMEOUT` / `HAWKEYE_POLL_TIMEOUT` | `15s` / `5s` | Admin call timeout / how long one read polls |
@@ -110,6 +113,10 @@ GET    /api/clusters/{id}/topics/{topic}/consumers     groups reading it, with l
 GET    /api/clusters/{id}/topics/{topic}/messages      ?mode=latest|earliest|offset|timestamp&partition=&offset=&timestamp=&limit=&q=
 POST   /api/clusters/{id}/topics/{topic}/messages      {key, value, partition, headers:[{key,value}], count}
 GET    /api/clusters/{id}/topics/{topic}/messages/stream   server-sent events: new messages
+GET    /api/dev/consumers                              {enabled, consumers: [stats]}
+POST   /api/dev/consumers                              {clusterId, topic, groupId, offsetReset, delayMs}
+POST   /api/dev/consumers/{id}/stop
+DELETE /api/dev/consumers/{id}
 GET    /api/clusters/{id}/groups
 GET    /api/clusters/{id}/groups/{group}
 POST   /api/clusters/{id}/groups/{group}/reset         {topic, to: earliest|latest}

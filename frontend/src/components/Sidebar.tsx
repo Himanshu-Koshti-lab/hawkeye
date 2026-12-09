@@ -1,7 +1,7 @@
 import type { Cluster } from '../api'
 import { ThemeSwitch } from '../theme'
 
-export type View = 'topics' | 'brokers' | 'groups'
+export type View = 'topics' | 'brokers' | 'groups' | 'consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -19,6 +19,7 @@ const NAV: { id: View; label: string; glyph: string }[] = [
   { id: 'topics', label: 'Topics', glyph: '≡' },
   { id: 'brokers', label: 'Brokers', glyph: '◫' },
   { id: 'groups', label: 'Consumer groups', glyph: '⧉' },
+  { id: 'consumers', label: 'Consumers', glyph: '▷' },
 ]
 
 /** Left rail: brand, clusters, views, theme. */
@@ -41,7 +42,12 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
           <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => onView(n.id)} disabled={!current}>
             <span className="nav-glyph">{n.glyph}</span>
             <span className="nav-label">{n.label}</span>
-            {n.id !== 'groups' && <span className="nav-num">{counts[n.id] ?? ''}</span>}
+            {(n.id === 'topics' || n.id === 'brokers') && <span className="nav-num">{counts[n.id] ?? ''}</span>}
+            {n.id === 'consumers' && (
+              <span className="tag accent" title="Test consumers for development">
+                dev
+              </span>
+            )}
           </button>
         ))}
       </nav>

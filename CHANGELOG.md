@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Consumers screen (development): start test consumers in a consumer group on a topic (earliest / latest, optional
+  delay per message, several instances) and watch each one live: consumed, messages/second with a 60 s chart, lag,
+  bytes, produce-to-read latency, rebalances, assigned partitions and the last message. Stop, remove, add instances.
+  Off unless `HAWKEYE_DEV_CONSUMERS=true`; on in `make backend` and docker compose. Read-only clusters refuse them.
+
 ## 0.1.0 — 2026-12-09
 
 First release.

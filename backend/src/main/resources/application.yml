@@ -23,6 +23,11 @@ management:
 hawkeye:
   # Clusters added in the UI are saved here; set HAWKEYE_DATA_DIR= (empty) to keep them in memory only.
   data-dir: ${HAWKEYE_DATA_DIR:${user.home}/.hawkeye}
+  # Test consumers that run inside Hawkeye (Consumers screen). They join real groups and commit offsets, so they are
+  # off unless asked for: `make backend` and docker compose (the local dev stack) switch them on.
+  dev-consumers:
+    enabled: ${HAWKEYE_DEV_CONSUMERS:false}
+    max: 20
   max-messages: 500
   max-scan: 5000
   api-timeout: 15s
