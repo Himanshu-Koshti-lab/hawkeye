@@ -485,3 +485,21 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .sidebar.collapsed .nav-item:not(.cluster) .nav-glyph { font-size: 21px; }
 .sidebar.collapsed .nav-item { padding: 10px 0; }
 .sidebar.collapsed .nav-item.cluster .cluster-initials { width: 32px; height: 28px; font-size: 12px; }
+
+/* ---- Grouped sidebar: cluster switcher + Kafka management / Producer / Consumer ---- */
+.sb-cluster { padding-bottom: 6px; border-bottom: 1px solid var(--line-soft); margin-bottom: 10px; }
+.sb-cluster .switcher { margin: 0 8px; width: calc(100% - 16px); border-color: var(--line); background: var(--card2); }
+.sb-cluster .switcher:hover { border-color: var(--line-hover); }
+.sb-cluster .caret { color: var(--muted); font-size: 11px; }
+.sb-cluster-list { margin: 4px 8px 0; padding: 4px; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); max-height: 260px; overflow: auto; }
+.add-cluster-item { color: var(--accent-text); }
+.add-cluster-item .nav-glyph { color: var(--accent); font-size: 16px; }
+.sb-groups { flex: 1; min-height: 0; overflow: auto; }
+.sb-group + .sb-group { margin-top: 4px; }
+.workbench { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.workbench .toolbar select { min-width: 260px; }
+.sidebar.collapsed .sb-cluster { border-bottom: none; margin-bottom: 0; }
+.sidebar.collapsed .sb-cluster .switcher { margin: 0 8px; width: 40px; background: none; border-color: transparent; }
+.sidebar.collapsed .sb-cluster-list { margin: 4px 6px 0; padding: 2px; }
+.sidebar.collapsed .sb-cluster-list .nav-item { padding: 8px 0; }
+.sidebar.collapsed .sb-groups { overflow-x: hidden; }
