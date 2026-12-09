@@ -230,4 +230,26 @@ class HawkeyeIntegrationTest {
 				"{\"clusterId\":\"test\",\"topic\":\"missing\",\"groupId\":\"g\"}").status()).isEqualTo(404);
 		assertThat(call("DELETE", "/api/dev/consumers/" + id, null).status()).isEqualTo(204);
 	}
+
+	/** Regression: a topic with empty partitions failed with "Undefined offset with no reset policy". */
+	@Test
+	@Order(10)
+	void browsesATopicWithEmptyPartitions() throws Exception {
+		call("POST", "/api/clusters/test/topics", "{\"name\":\"mostly-empty\",\"partitions\":3,\"replicationFactor\":1}");
+		for (String mode : new String[] { "latest", "earliest", "timestamp&timestamp=0", "offset&offset=0" }) {
+			Res none = call("GET", "/api/clusters/test/topics/mostly-empty/messages?mode=" + mode, null);
+			assertThat(none.status()).as("empty topic, " + mode).isEqualTo(200);
+			assertThat(none.body().get("messages").size()).isZero();
+		}
+		call("POST", "/api/clusters/test/topics/mostly-empty/messages", "{\"value\":\"first\",\"partition\":0}");
+		for (String mode : new String[] { "latest", "earliest", "timestamp&timestamp=0", "offset&offset=0" }) {
+			Res one = call("GET", "/api/clusters/test/topics/mostly-empty/messages?mode=" + mode, null);
+			assertThat(one.status()).as("one message, " + mode + ": " + one.body()).isEqualTo(200);
+			assertThat(one.body().get("messages").size()).as(mode).isEqualTo(1);
+			assertThat(one.body().get("messages").get(0).get("value").asString()).isEqualTo("first");
+		}
+		Res p1 = call("GET", "/api/clusters/test/topics/mostly-empty/messages?partition=1", null);
+		assertThat(p1.status()).isEqualTo(200);
+		assertThat(p1.body().get("messages").size()).isZero();
+	}
 }

@@ -129,12 +129,14 @@ public class MessageService {
 		int perPartition = search ? props.maxScan() : max;
 		try (KafkaConsumer<byte[], byte[]> consumer = registry.consumer(id)) {
 			List<TopicPartition> tps = partitions(consumer, topic, partition);
-			consumer.assign(tps);
+			// Offsets are looked up without assigning anything: only partitions with records to read get assigned
+			// (below). An assigned partition without a position fails every poll with "Undefined offset with no
+			// reset policy" (auto.offset.reset is none on purpose), paused or not.
 			Map<TopicPartition, Long> begin = consumer.beginningOffsets(tps);
 			Map<TopicPartition, Long> end = consumer.endOffsets(tps);
 			Map<TopicPartition, Long> fromTime = mode == Mode.TIMESTAMP ? byTime(consumer, tps, timestamp) : Map.of();
 
-			Set<TopicPartition> active = new HashSet<>();
+			Map<TopicPartition, Long> starts = new HashMap<>();
 			for (TopicPartition tp : tps) {
 				long b = begin.get(tp), e = end.get(tp);
 				long start = switch (mode) {
@@ -149,11 +151,15 @@ public class MessageService {
 					case TIMESTAMP -> fromTime.getOrDefault(tp, e);
 				};
 				if (start < e) {
-					consumer.seek(tp, start);
-					active.add(tp);
+					starts.put(tp, start);
 				}
 			}
-			consumer.pause(tps.stream().filter(tp -> !active.contains(tp)).toList());
+			if (starts.isEmpty()) {
+				return new Page(List.of(), 0, false); // nothing to read from here: empty, or past the end
+			}
+			Set<TopicPartition> active = new HashSet<>(starts.keySet());
+			consumer.assign(active);
+			starts.forEach(consumer::seek);
 
 			List<Message> found = new ArrayList<>();
 			Map<TopicPartition, Integer> read = new HashMap<>();
