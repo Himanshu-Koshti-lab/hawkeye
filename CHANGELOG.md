@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-10
 
+- Sidebar grouped by task: a cluster switcher under the logo (current cluster and its health; others and "Add
+  cluster" one click away), then **Kafka management** (Topics, Brokers), **Producer** (Produce messages) and
+  **Consumer** (Browse messages, Consumer groups, Test consumers)
+- New Produce messages and Browse messages screens: pick a topic and send to it or read it, without opening it under
+  Topics first. The topic is kept in the URL (`?tp=`)
+- Bigger sidebar logo and icons
 - Fix: the compose brokers kept their data in /tmp/kafka-logs inside the containers, not on the mounted volumes, so
   topics and messages were lost whenever a broker container was recreated. `KAFKA_LOG_DIRS` now points at the volume.
 - Fix: reading a topic that has empty partitions (one message in a 3-partition topic) failed with "Undefined offset
