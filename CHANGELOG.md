@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add cluster dialog reworked: "Test connection" shows the cluster id, brokers and topic count before adding; the
+  address is checked as you type (host:port); errors say what to fix in plain words, including that localhost
+  inside Docker is the container itself; a cluster whose brokers advertise unreachable addresses is refused; a name
+  or server already added is refused (409); the read-only option no longer runs off the dialog. New endpoint
+  `POST /api/clusters/test`.
+- Collapsible sidebar: the button by the logo or the `[` key folds it to a 56px icon rail (views as icons, clusters
+  as initials with their health dot, a one-button theme toggle; names as tooltips). Kept in the browser. Below 820px
+  the collapsed rail stays visible.
 - Consumers screen (development): start test consumers in a consumer group on a topic (earliest / latest, optional
   delay per message, several instances) and watch each one live: consumed, messages/second with a 60 s chart, lag,
   bytes, produce-to-read latency, rebalances, assigned partitions and the last message. Stop, remove, add instances.

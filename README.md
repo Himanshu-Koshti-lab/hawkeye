@@ -97,6 +97,7 @@ cluster failed or did not answer.
 ```text
 GET    /api/clusters                                   clusters
 POST   /api/clusters                                   {name, bootstrapServers, readOnly}
+POST   /api/clusters/test                              {bootstrapServers} → cluster id, brokers, topics (adds nothing)
 DELETE /api/clusters/{id}                              (clusters added in the UI only)
 GET    /api/clusters/{id}/overview                     brokers, controller, counts
 GET    /api/clusters/{id}/brokers/{broker}/configs
