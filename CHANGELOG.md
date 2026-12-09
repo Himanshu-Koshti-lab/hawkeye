@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: reading a topic that has empty partitions (one message in a 3-partition topic) failed with "Undefined offset
+  with no reset policy". Only partitions with records to read are assigned now.
 - Add cluster dialog reworked: "Test connection" shows the cluster id, brokers and topic count before adding; the
   address is checked as you type (host:port); errors say what to fix in plain words, including that localhost
   inside Docker is the container itself; a cluster whose brokers advertise unreachable addresses is refused; a name
