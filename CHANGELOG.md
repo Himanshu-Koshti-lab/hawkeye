@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: the compose brokers kept their data in /tmp/kafka-logs inside the containers, not on the mounted volumes, so
+  topics and messages were lost whenever a broker container was recreated. `KAFKA_LOG_DIRS` now points at the volume.
 - Fix: reading a topic that has empty partitions (one message in a 3-partition topic) failed with "Undefined offset
   with no reset policy". Only partitions with records to read are assigned now.
 - Add cluster dialog reworked: "Test connection" shows the cluster id, brokers and topic count before adding; the

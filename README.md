@@ -28,7 +28,8 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 | --- | --- |
 | ![Partitions](docs/screenshots/02-partitions.png) | ![Produce](docs/screenshots/03-produce-light.png) |
 | ![Brokers](docs/screenshots/04-brokers.png) | ![Consumer groups](docs/screenshots/05-consumer-groups-light.png) |
-| ![Development consumers](docs/screenshots/06-dev-consumers.png) | |
+| ![Test consumers](docs/screenshots/06-dev-consumers.png) | ![Browse messages](docs/screenshots/09-browse-messages.png) |
+| ![Add cluster](docs/screenshots/08-add-cluster.png) | ![Collapsed sidebar](docs/screenshots/07-sidebar-collapsed.png) |
 
 </details>
 
