@@ -7,6 +7,15 @@ export interface Cluster {
   source: 'config' | 'user'
 }
 
+/** What "Test connection" found: the brokers as they advertise themselves. */
+export interface ClusterTest {
+  bootstrapServers: string
+  clusterId: string
+  brokers: string[]
+  controllerId: number | null
+  topics: number
+}
+
 export interface Broker {
   id: number
   host: string
@@ -209,6 +218,7 @@ export const api = {
   clusters: () => get<Cluster[]>('/api/clusters'),
   addCluster: (name: string, bootstrapServers: string, readOnly: boolean) =>
     request<Cluster>('POST', '/api/clusters', { name, bootstrapServers, readOnly }),
+  testCluster: (bootstrapServers: string) => request<ClusterTest>('POST', '/api/clusters/test', { bootstrapServers }),
   removeCluster: (id: string) => request<void>('DELETE', c(id)),
   overview: (id: string) => get<Overview>(`${c(id)}/overview`),
 

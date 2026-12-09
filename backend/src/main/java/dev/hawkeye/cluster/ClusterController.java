@@ -1,10 +1,7 @@
 package dev.hawkeye.cluster;
 
-import java.time.Duration;
 import java.util.List;
 
-import org.apache.kafka.clients.admin.Admin;
-import org.apache.kafka.common.KafkaException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,10 +24,12 @@ public class ClusterController {
 
 	private final ClusterRegistry registry;
 	private final BrokerService brokers;
+	private final ClusterProbe probe;
 
-	public ClusterController(ClusterRegistry registry, BrokerService brokers) {
+	public ClusterController(ClusterRegistry registry, BrokerService brokers, ClusterProbe probe) {
 		this.registry = registry;
 		this.brokers = brokers;
+		this.probe = probe;
 	}
 
 	@GetMapping
@@ -42,18 +41,36 @@ public class ClusterController {
 			Boolean readOnly) {
 	}
 
-	/** Adds a cluster after checking it answers, so a typo in the address fails here and not later. */
+	public record TestRequest(@NotBlank @Size(max = 1000) String bootstrapServers) {
+	}
+
+	/** Checks an address without adding anything: the Add cluster dialog's "Test connection". */
+	@PostMapping("/test")
+	public ClusterProbe.Result test(@Valid @RequestBody TestRequest body) {
+		return probe.test(body.bootstrapServers());
+	}
+
+	/**
+	 * Adds a cluster after checking it answers and its advertised brokers are reachable, so a typo fails here and not
+	 * later. 409 for a name or a server already used by another cluster.
+	 */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public Cluster.View add(@Valid @RequestBody NewCluster body) {
-		try (Admin probe = registry.probe(body.bootstrapServers().trim(), Duration.ofSeconds(8))) {
-			Kafka.await(probe.describeCluster().clusterId());
+		String name = body.name().trim();
+		String servers = ClusterProbe.normalize(body.bootstrapServers());
+		for (Cluster c : registry.all()) {
+			if (c.name().equalsIgnoreCase(name)) {
+				throw HttpProblem.conflict("There is a cluster named '" + c.name() + "' already");
+			}
+			for (String s : servers.split(",")) {
+				if (List.of(c.bootstrapServers().split("\\s*,\\s*")).contains(s)) {
+					throw HttpProblem.conflict(s + " is already added, as '" + c.name() + "'");
+				}
+			}
 		}
-		catch (KafkaException e) {
-			throw new HttpProblem(HttpStatus.BAD_GATEWAY,
-					"Cannot reach " + body.bootstrapServers().trim() + ": " + e.getMessage());
-		}
-		return registry.add(body.name(), body.bootstrapServers(), Boolean.TRUE.equals(body.readOnly())).view();
+		probe.test(servers);
+		return registry.add(name, servers, Boolean.TRUE.equals(body.readOnly())).view();
 	}
 
 	@DeleteMapping("/{id}")

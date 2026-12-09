@@ -160,6 +160,28 @@ class HawkeyeIntegrationTest {
 	void addingAnUnreachableClusterFails() throws Exception {
 		Res r = call("POST", "/api/clusters", "{\"name\":\"ghost\",\"bootstrapServers\":\"localhost:1\"}");
 		assertThat(r.status()).isEqualTo(502);
+		assertThat(r.body().get("message").asString()).contains("No Kafka broker answered at localhost:1");
+	}
+
+	@Test
+	@Order(9)
+	void addClusterChecksTheAddressFirst() throws Exception {
+		Res bad = call("POST", "/api/clusters/test", "{\"bootstrapServers\":\"kafka-1\"}");
+		assertThat(bad.status()).isEqualTo(400);
+		assertThat(bad.body().get("message").asString()).contains("'kafka-1' is not host:port");
+
+		Res ok = call("POST", "/api/clusters/test", "{\"bootstrapServers\":\" " + KAFKA.getBootstrapServers() + " \"}");
+		assertThat(ok.status()).isEqualTo(200);
+		assertThat(ok.body().get("brokers").size()).isEqualTo(1);
+		assertThat(ok.body().get("clusterId").asString()).isNotBlank();
+
+		Res sameServer = call("POST", "/api/clusters",
+				"{\"name\":\"again\",\"bootstrapServers\":\"" + KAFKA.getBootstrapServers() + "\"}");
+		assertThat(sameServer.status()).isEqualTo(409);
+		assertThat(sameServer.body().get("message").asString()).contains("is already added, as '");
+
+		Res sameName = call("POST", "/api/clusters", "{\"name\":\"TEST\",\"bootstrapServers\":\"localhost:2\"}");
+		assertThat(sameName.status()).isEqualTo(409);
 	}
 
 	@Test
