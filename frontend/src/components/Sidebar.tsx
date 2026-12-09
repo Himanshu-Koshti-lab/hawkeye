@@ -71,7 +71,7 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
   return (
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Sidebar">
       <div className="sb-brand">
-        <img src="/favicon.svg" alt="Hawkeye" width={26} height={26} title={tip('Hawkeye · Kafka console')} />
+        <img src="/favicon.svg" alt="Hawkeye" className="sb-logo" width={32} height={32} title={tip('Hawkeye · Kafka console')} />
         <div className="sb-brand-text">
           <div className="sb-title">Hawkeye</div>
           <div className="sb-sub">Kafka console</div>
@@ -150,7 +150,7 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
 
 function Chevron({ left }: { left: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="3" y="4" width="18" height="16" rx="2.5" />
       <path d="M9 4v16" />
       <path d={left ? 'M16 10l-2 2 2 2' : 'M13 10l2 2-2 2'} />

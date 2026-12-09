@@ -477,3 +477,11 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; 
 .test-result .kv .v { color: var(--text); }
 input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .field .hint.bad-text { color: var(--bad-fg); }
+
+/* ---- Bigger sidebar icons ---- */
+.sb-logo { width: 32px; height: 32px; flex: none; }
+.sidebar.collapsed .sb-logo { width: 34px; height: 34px; }
+.nav-item:not(.cluster) .nav-glyph { width: 22px; font-size: 19px; line-height: 1; }
+.sidebar.collapsed .nav-item:not(.cluster) .nav-glyph { font-size: 21px; }
+.sidebar.collapsed .nav-item { padding: 10px 0; }
+.sidebar.collapsed .nav-item.cluster .cluster-initials { width: 32px; height: 28px; font-size: 12px; }
