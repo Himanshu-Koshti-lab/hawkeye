@@ -1,0 +1,91 @@
+# A 3-broker Kafka cluster in KRaft mode (no ZooKeeper) for local development, plus Hawkeye itself.
+#
+#   docker compose up -d kafka-1 kafka-2 kafka-3   # only Kafka: run Hawkeye with `make backend` + `make frontend`
+#   docker compose up -d --build                   # Kafka and Hawkeye on http://localhost:8095
+#
+# Each broker is also a controller (combined mode). From the host: localhost:19092, :29092, :39092.
+# Inside the compose network: kafka-1:9092, kafka-2:9092, kafka-3:9092.
+
+x-kafka: &kafka
+  image: apache/kafka:4.2.0
+  restart: unless-stopped
+  environment: &kafka-env
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+    KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+    # Same cluster id on all three: generated once with `kafka-storage.sh random-uuid`.
+    CLUSTER_ID: hawkeye-local-kraft-01
+    KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+    KAFKA_MIN_INSYNC_REPLICAS: 2
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+    KAFKA_NUM_PARTITIONS: 3
+    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    KAFKA_HEAP_OPTS: -Xmx384m -Xms384m
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+    interval: 10s
+    timeout: 10s
+    retries: 12
+    start_period: 20s
+
+services:
+  kafka-1:
+    <<: *kafka
+    hostname: kafka-1
+    ports: ["19092:9094"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:9092,EXTERNAL://localhost:19092
+    volumes: [kafka-1:/var/lib/kafka/data]
+
+  kafka-2:
+    <<: *kafka
+    hostname: kafka-2
+    ports: ["29092:9094"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:9092,EXTERNAL://localhost:29092
+    volumes: [kafka-2:/var/lib/kafka/data]
+
+  kafka-3:
+    <<: *kafka
+    hostname: kafka-3
+    ports: ["39092:9094"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:9092,EXTERNAL://localhost:39092
+    volumes: [kafka-3:/var/lib/kafka/data]
+
+  hawkeye:
+    build: .
+    image: hawkeye:local
+    ports: ["8095:8095"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      HAWKEYE_DATA_DIR: /data
+    volumes: [hawkeye-data:/data]
+    healthcheck:
+      # bash for /dev/tcp: the JRE image has no curl or wget.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8095 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      kafka-1: { condition: service_healthy }
+      kafka-2: { condition: service_healthy }
+      kafka-3: { condition: service_healthy }
+
+volumes:
+  kafka-1:
+  kafka-2:
+  kafka-3:
+  hawkeye-data:

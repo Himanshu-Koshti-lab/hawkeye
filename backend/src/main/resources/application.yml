@@ -1,0 +1,44 @@
+server:
+  port: ${PORT:8095}
+  shutdown: graceful
+
+spring:
+  application:
+    name: hawkeye
+  mvc:
+    async:
+      # Live tails (SSE) set their own 30 min timeout; this only covers other async requests.
+      request-timeout: 60s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+hawkeye:
+  # Clusters added in the UI are saved here; set HAWKEYE_DATA_DIR= (empty) to keep them in memory only.
+  data-dir: ${HAWKEYE_DATA_DIR:${user.home}/.hawkeye}
+  max-messages: 500
+  max-scan: 5000
+  api-timeout: 15s
+  poll-timeout: 5s
+  # Clusters from configuration (cannot be removed in the UI). By default the local docker compose cluster;
+  # point it elsewhere with KAFKA_BOOTSTRAP_SERVERS / KAFKA_CLUSTER_NAME / KAFKA_READ_ONLY.
+  # For several clusters, list them here, or set HAWKEYE_CLUSTERS_0_ID, HAWKEYE_CLUSTERS_0_BOOTSTRAP_SERVERS,
+  # HAWKEYE_CLUSTERS_1_ID, ... (env vars named like that replace this whole list).
+  # SASL / TLS: add client settings under properties, e.g. properties: { security.protocol: SASL_SSL, ... }.
+  clusters:
+    - id: local
+      name: ${KAFKA_CLUSTER_NAME:local}
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:29092,localhost:39092}
+      read-only: ${KAFKA_READ_ONLY:false}
+
+logging:
+  level:
+    # The Kafka clients log every connection attempt at INFO.
+    org.apache.kafka: WARN
