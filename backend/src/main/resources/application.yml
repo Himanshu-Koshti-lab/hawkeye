@@ -28,6 +28,12 @@ hawkeye:
   dev-consumers:
     enabled: ${HAWKEYE_DEV_CONSUMERS:false}
     max: 20
+  # Test producers (Producer → Test producers, and Live flow): they write real records at a steady rate until stopped,
+  # so they are off unless asked for, like the test consumers.
+  dev-producers:
+    enabled: ${HAWKEYE_DEV_PRODUCERS:false}
+    max: 10
+    max-rate: 1000
   max-messages: 500
   max-scan: 5000
   api-timeout: 15s

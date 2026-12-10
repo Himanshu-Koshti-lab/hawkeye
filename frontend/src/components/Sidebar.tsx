@@ -2,7 +2,7 @@ import type { Cluster } from '../api'
 import { useEffect, useRef, useState } from 'react'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'flow' | 'topics' | 'brokers' | 'produce' | 'messages' | 'groups' | 'consumers'
+export type View = 'flow' | 'topics' | 'brokers' | 'produce' | 'producers' | 'messages' | 'groups' | 'consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -38,7 +38,10 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: 'Producer',
-    items: [{ id: 'produce', label: 'Produce messages', glyph: '↥', hint: 'Send messages to a topic' }],
+    items: [
+      { id: 'produce', label: 'Produce messages', glyph: '↥', hint: 'Send messages to a topic' },
+      { id: 'producers', label: 'Test producers', glyph: '◁', hint: 'Producers for development: a steady stream of records, with stats' },
+    ],
   },
   {
     label: 'Consumer',
@@ -135,7 +138,7 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
                   <span className="nav-glyph">{n.glyph}</span>
                   <span className="nav-label">{n.label}</span>
                   {(n.id === 'topics' || n.id === 'brokers') && <span className="nav-num">{counts[n.id] ?? ''}</span>}
-                  {n.id === 'consumers' && <span className="tag accent nav-extra">dev</span>}
+                  {(n.id === 'consumers' || n.id === 'producers') && <span className="tag accent nav-extra">dev</span>}
                   {n.id === 'flow' && <span className="tag accent nav-extra">live</span>}
                 </button>
               ))}

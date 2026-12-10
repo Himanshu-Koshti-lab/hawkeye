@@ -27,6 +27,9 @@ public class DevConsumerService {
 	private final ClusterRegistry registry;
 	private final Map<String, DevConsumer> consumers = new ConcurrentHashMap<>();
 	private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
+	/** Creation order, kept when one is started again, so lists don't reorder under the user's cursor. */
+	private final Map<String, Long> order = new ConcurrentHashMap<>();
+	private final java.util.concurrent.atomic.AtomicLong seq = new java.util.concurrent.atomic.AtomicLong();
 
 	public DevConsumerService(DevConsumerProperties props, ClusterRegistry registry) {
 		this.props = props;
@@ -41,7 +44,7 @@ public class DevConsumerService {
 		return consumers.values()
 			.stream()
 			.map(DevConsumer::snapshot)
-			.sorted(Comparator.comparing(DevConsumer.Snapshot::startedAt))
+			.sorted(Comparator.comparing(x -> order.getOrDefault(x.id(), Long.MAX_VALUE)))
 			.toList();
 	}
 
@@ -64,6 +67,7 @@ public class DevConsumerService {
 		String clientId = "hawkeye-dev-" + id;
 		var c = new DevConsumer(id, clusterId, topic, groupId, clientId, offsetReset, delayMs,
 				registry.groupConsumer(clusterId, groupId, clientId, offsetReset, maxPollRecords(delayMs)));
+		order.putIfAbsent(id, seq.incrementAndGet());
 		consumers.put(id, c);
 		threads.submit(c);
 		return c.snapshot();
@@ -77,6 +81,32 @@ public class DevConsumerService {
 		return delayMs <= 0 ? 200 : Math.max(1, Math.min(200, 100_000 / delayMs));
 	}
 
+	/**
+	 * Starts a stopped or failed consumer again: same id, client id, group and settings. It rejoins the group and
+	 * carries on from the group's committed offsets.
+	 */
+	public synchronized DevConsumer.Snapshot restart(String id) {
+		requireEnabled();
+		DevConsumer old = get(id);
+		if (old.active()) {
+			return old.snapshot();
+		}
+		var s = old.snapshot();
+		registry.writable(s.clusterId());
+		long active = consumers.values().stream().filter(DevConsumer::active).count();
+		if (active >= props.max()) {
+			throw new HttpProblem(HttpStatus.TOO_MANY_REQUESTS,
+					props.max() + " consumers are running already: stop one first");
+		}
+		var c = new DevConsumer(id, s.clusterId(), s.topic(), s.groupId(), s.clientId(), s.offsetReset(), s.delayMs(),
+				registry.groupConsumer(s.clusterId(), s.groupId(), s.clientId(), s.offsetReset(),
+						maxPollRecords(s.delayMs())));
+		order.putIfAbsent(id, seq.incrementAndGet());
+		consumers.put(id, c);
+		threads.submit(c);
+		return c.snapshot();
+	}
+
 	public void stop(String id) {
 		get(id).stop();
 	}
@@ -85,6 +115,7 @@ public class DevConsumerService {
 	public void remove(String id) {
 		get(id).stop();
 		consumers.remove(id);
+		order.remove(id);
 	}
 
 	private DevConsumer get(String id) {
@@ -106,6 +137,7 @@ public class DevConsumerService {
 			.sorted(Comparator.comparing(DevConsumer.Snapshot::startedAt)).toList();
 		for (int i = 0; i < stopped.size() - KEEP_STOPPED + 1; i++) {
 			consumers.remove(stopped.get(i).id());
+			order.remove(stopped.get(i).id());
 		}
 	}
 

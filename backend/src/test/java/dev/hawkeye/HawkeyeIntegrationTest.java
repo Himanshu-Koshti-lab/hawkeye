@@ -39,6 +39,7 @@ class HawkeyeIntegrationTest {
 	static void kafka(DynamicPropertyRegistry r) {
 		r.add("hawkeye.data-dir", () -> "");
 		r.add("hawkeye.dev-consumers.enabled", () -> "true");
+		r.add("hawkeye.dev-producers.enabled", () -> "true");
 		r.add("hawkeye.clusters[0].id", () -> "test");
 		r.add("hawkeye.clusters[0].name", () -> "test");
 		r.add("hawkeye.clusters[0].bootstrap-servers", KAFKA::getBootstrapServers);
@@ -229,6 +230,91 @@ class HawkeyeIntegrationTest {
 		assertThat(call("POST", "/api/dev/consumers",
 				"{\"clusterId\":\"test\",\"topic\":\"missing\",\"groupId\":\"g\"}").status()).isEqualTo(404);
 		assertThat(call("DELETE", "/api/dev/consumers/" + id, null).status()).isEqualTo(204);
+	}
+
+	@Test
+	@Order(9)
+	void devProducerSendsStopsAndStartsAgain() throws Exception {
+		call("POST", "/api/clusters/test/topics", "{\"name\":\"dev-out\",\"partitions\":3,\"replicationFactor\":1}");
+
+		Res started = call("POST", "/api/dev/producers", "{\"clusterId\":\"test\",\"topic\":\"dev-out\",\"rate\":50}");
+		assertThat(started.status()).isEqualTo(201);
+		String id = started.body().get("id").asString();
+		assertThat(started.body().get("clientId").asString()).isEqualTo("hawkeye-devp-" + id);
+
+		JsonNode me = waitFor("/api/dev/producers", "producers", id, p -> p.get("sent").asLong() >= 40);
+		assertThat(me.get("status").asString()).isEqualTo("RUNNING");
+		assertThat(me.get("errors").asLong()).isZero();
+		assertThat(me.get("last").get("key").asString()).startsWith("order-");
+		assertThat(me.get("partitions").size()).isGreaterThan(1); // keyed records spread over the partitions
+
+		assertThat(call("POST", "/api/dev/producers/" + id + "/stop", null).status()).isEqualTo(204);
+		me = waitFor("/api/dev/producers", "producers", id, p -> p.get("status").asString().equals("STOPPED"));
+		long sent = me.get("sent").asLong();
+		// Every acknowledged record is on the topic.
+		long onTopic = 0;
+		for (JsonNode p : call("GET", "/api/clusters/test/topics/dev-out", null).body().get("partitions")) {
+			onTopic += p.get("latest").asLong();
+		}
+		assertThat(onTopic).isEqualTo(sent);
+
+		// Started again: same id, numbering carries on.
+		Res again = call("POST", "/api/dev/producers/" + id + "/start", null);
+		assertThat(again.status()).isEqualTo(200);
+		me = waitFor("/api/dev/producers", "producers", id, p -> p.get("sent").asLong() >= 10);
+		String key = me.get("last").get("key").asString();
+		assertThat(Long.parseLong(key.substring("order-".length()))).isGreaterThan(sent);
+
+		assertThat(call("POST", "/api/dev/producers",
+				"{\"clusterId\":\"ro\",\"topic\":\"dev-out\",\"rate\":5}").status()).isEqualTo(403);
+		assertThat(call("POST", "/api/dev/producers",
+				"{\"clusterId\":\"test\",\"topic\":\"missing\",\"rate\":5}").status()).isEqualTo(404);
+		assertThat(call("POST", "/api/dev/producers",
+				"{\"clusterId\":\"test\",\"topic\":\"dev-out\",\"rate\":5,\"partition\":7}").status()).isEqualTo(400);
+		assertThat(call("POST", "/api/dev/producers",
+				"{\"clusterId\":\"test\",\"topic\":\"dev-out\",\"rate\":100000}").status()).isEqualTo(400);
+		assertThat(call("DELETE", "/api/dev/producers/" + id, null).status()).isEqualTo(204);
+		assertThat(call("POST", "/api/dev/producers/" + id + "/stop", null).status()).isEqualTo(404);
+	}
+
+	@Test
+	@Order(9)
+	void devConsumerStartsAgain() throws Exception {
+		call("POST", "/api/clusters/test/topics", "{\"name\":\"dev-again\",\"partitions\":1,\"replicationFactor\":1}");
+		call("POST", "/api/clusters/test/topics/dev-again/messages", "{\"value\":\"a{{n}}\",\"count\":10}");
+		String id = call("POST", "/api/dev/consumers",
+				"{\"clusterId\":\"test\",\"topic\":\"dev-again\",\"groupId\":\"again\",\"offsetReset\":\"earliest\"}")
+			.body().get("id").asString();
+		waitFor("/api/dev/consumers", "consumers", id, c -> c.get("consumed").asLong() == 10);
+		call("POST", "/api/dev/consumers/" + id + "/stop", null);
+		waitFor("/api/dev/consumers", "consumers", id, c -> c.get("status").asString().equals("STOPPED"));
+
+		call("POST", "/api/clusters/test/topics/dev-again/messages", "{\"value\":\"b{{n}}\",\"count\":5}");
+		Res again = call("POST", "/api/dev/consumers/" + id + "/start", null);
+		assertThat(again.status()).isEqualTo(200);
+		// Back in the group, it reads only what came after its committed offset.
+		JsonNode me = waitFor("/api/dev/consumers", "consumers", id, c -> c.get("consumed").asLong() == 5);
+		assertThat(me.get("status").asString()).isEqualTo("RUNNING");
+		assertThat(me.get("last").get("value").asString()).startsWith("b");
+		call("DELETE", "/api/dev/consumers/" + id, null);
+	}
+
+	/** Polls a dev list until the entry with this id matches, for up to 30 s; returns the last one seen. */
+	private JsonNode waitFor(String path, String field, String id, java.util.function.Predicate<JsonNode> done)
+			throws Exception {
+		JsonNode me = null;
+		for (int i = 0; i < 60; i++) {
+			for (JsonNode x : call("GET", path, null).body().get(field)) {
+				if (x.get("id").asString().equals(id)) {
+					me = x;
+				}
+			}
+			if (me != null && done.test(me)) {
+				return me;
+			}
+			Thread.sleep(500);
+		}
+		throw new AssertionError("timed out waiting on " + path + " " + id + ": " + me);
 	}
 
 	/** Regression: a topic with empty partitions failed with "Undefined offset with no reset policy". */

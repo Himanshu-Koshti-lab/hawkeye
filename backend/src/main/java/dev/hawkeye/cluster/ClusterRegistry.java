@@ -127,6 +127,23 @@ public class ClusterRegistry {
 		});
 	}
 
+	/**
+	 * A producer of its own, for a development producer: its own client id, so it shows up as a separate client on
+	 * the brokers, like an application instance would. The caller closes it.
+	 */
+	public KafkaProducer<byte[], byte[]> devProducer(String id, String clientId) {
+		Properties p = base(writable(id));
+		p.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
+		p.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
+		p.put(ProducerConfig.ACKS_CONFIG, "all");
+		p.put(ProducerConfig.CLIENT_ID_CONFIG, clientId);
+		p.put(ProducerConfig.LINGER_MS_CONFIG, 5);
+		p.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, (int) props.apiTimeout().toMillis());
+		p.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, (int) props.apiTimeout().toMillis() + 5000);
+		p.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, (int) props.apiTimeout().toMillis());
+		return new KafkaProducer<>(p);
+	}
+
 	/** A new consumer with no group: it reads by assigned partitions and commits nothing. The caller closes it. */
 	public KafkaConsumer<byte[], byte[]> consumer(String id) {
 		Properties p = base(get(id));

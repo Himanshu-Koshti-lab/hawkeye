@@ -54,6 +54,11 @@ public class DevConsumerController {
 				body.offsetReset() == null ? "earliest" : body.offsetReset(), body.delayMs() == null ? 0 : body.delayMs());
 	}
 
+	@PostMapping("/{id}/start")
+	public DevConsumer.Snapshot restart(@PathVariable String id) {
+		return service.restart(id);
+	}
+
 	@PostMapping("/{id}/stop")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void stop(@PathVariable String id) {

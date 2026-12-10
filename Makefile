@@ -20,7 +20,7 @@ DEV_MAVEN_OPTS ?= -Xmx192m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
 DEV_JVM_ARGS ?= -Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
 
 backend:
-	cd backend && MAVEN_OPTS="$(DEV_MAVEN_OPTS)" HAWKEYE_DEV_CONSUMERS=true ./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="$(DEV_JVM_ARGS)"
+	cd backend && MAVEN_OPTS="$(DEV_MAVEN_OPTS)" HAWKEYE_DEV_CONSUMERS=true HAWKEYE_DEV_PRODUCERS=true ./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="$(DEV_JVM_ARGS)"
 
 frontend:
 	cd frontend && npm install && npm run dev
