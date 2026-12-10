@@ -89,8 +89,9 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       HAWKEYE_DATA_DIR: /data
-      # Local development stack: the Consumers screen can run test consumers.
+      # Local development stack: test consumers and test producers are on.
       HAWKEYE_DEV_CONSUMERS: "true"
+      HAWKEYE_DEV_PRODUCERS: "true"
     volumes: [hawkeye-data:/data]
     # The image sizes the heap from this limit (MaxRAMPercentage=60 → ~300 MiB).
     mem_limit: 512m

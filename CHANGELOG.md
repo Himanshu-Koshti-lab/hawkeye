@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- New **Test producers** screen (sidebar → Producer), the counterpart of Test consumers: start producers inside
+  Hawkeye that send a steady stream to a topic (1 to 1,000 records/s each) from a key and value template (`{{n}}`,
+  `{{ts}}`, `{{uuid}}`), by key or to a fixed partition. Each has its own client id (`hawkeye-devp-<id>`), and shows
+  acknowledged records, rate against target with a 60-second chart, acknowledgement latency, errors, in-flight
+  records, per-partition counts and the last record. Off unless `HAWKEYE_DEV_PRODUCERS=true` (on in `make backend`
+  and docker compose); refused on read-only clusters; at most 10 at once.
+- Test producers and consumers can be **started again** after a stop: same id and client id. A consumer rejoins its
+  group from the committed offsets; a producer carries on numbering. New endpoints `POST /api/dev/producers/{id}/start`
+  and `POST /api/dev/consumers/{id}/start`. Both lists keep their creation order, so restarting one doesn't move it.
+- Live flow: each test producer is its own node, and test consumers show in their group even when stopped. Every one
+  of them has **▶ start, ❚❚ stop and ✕ delete** buttons on the diagram. **+ producer** (2, 10 or 50/s) replaces the
+  in-browser generator, and **■ stop all** stops every test client on the topic. Writes no test producer reported
+  are drawn as "Other producers".
+
 - Smaller development stack: about 1 GB instead of 2 GB in Docker. Compose brokers start with a 64 MiB heap
   that grows to 256 MiB, use the serial GC and C1 compiler only, fewer threads, 6-partition internal topics and no
   GC log, and are capped at 640 MiB each. Hawkeye in compose is capped at 512 MiB. `make backend` runs Maven

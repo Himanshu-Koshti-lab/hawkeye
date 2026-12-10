@@ -563,3 +563,18 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .flow-legend i.replicate { background: var(--idle); }
 .flow-legend i.consume { background: var(--ok); }
 @media (prefers-reduced-motion: reduce) { .flow-link.on { animation: none; } .flow-row.hit .flow-row-bg, .flow-box.hit { animation: none; } }
+/* Live flow: start / stop / delete buttons on producers and consumers */
+.flow-btn { cursor: pointer; }
+.flow-btn rect { fill: var(--raise); stroke: var(--line); transition: fill .15s, stroke .15s; }
+.flow-btn text { fill: var(--text2); font-size: 9px; font-weight: 700; pointer-events: none; }
+.flow-btn:hover rect, .flow-btn:focus-visible rect { fill: var(--accent-soft); stroke: var(--accent-line); }
+.flow-btn:hover text { fill: var(--accent-text); }
+.flow-btn.danger:hover rect, .flow-btn.danger:focus-visible rect { fill: rgba(251, 113, 133, .14); stroke: rgba(251, 113, 133, .6); }
+.flow-btn.danger:hover text { fill: var(--bad-fg); }
+.flow-btn:focus { outline: none; }
+.flow-status { fill: var(--idle); }
+.flow-status.running { fill: var(--ok); }
+.flow-status.starting { fill: var(--warn); }
+.flow-status.failed { fill: var(--bad); }
+.flow-row.member.stopped .flow-row-bg { stroke: var(--line); stroke-dasharray: 3 3; }
+.flow-row.member.stopped .flow-member, .flow-row.member.stopped .flow-role { fill: var(--faint); }

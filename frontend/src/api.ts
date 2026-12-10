@@ -181,6 +181,45 @@ export interface DevConsumer {
   last: Message | null
 }
 
+/** A test producer running inside Hawkeye (development only). */
+export interface DevProducer {
+  id: string
+  clusterId: string
+  topic: string
+  clientId: string
+  /** Records per second asked for. */
+  targetRate: number
+  key: string
+  value: string
+  partition: number | null
+  status: DevStatus
+  startedAt: string
+  stoppedAt: string | null
+  /** Records the brokers acknowledged. */
+  sent: number
+  inFlight: number
+  bytes: number
+  /** Acknowledged per second over the last 5 seconds. */
+  rate: number
+  history: number[]
+  historyEnd: number
+  partitions: { partition: number; sent: number; lastOffset: number | null }[]
+  latencyAvgMs: number | null
+  latencyMaxMs: number | null
+  errors: number
+  lastError: string | null
+  last: { partition: number; offset: number; timestamp: number; key: string | null; value: string } | null
+}
+
+export interface DevProducerStart {
+  clusterId: string
+  topic: string
+  rate: number
+  key?: string
+  value?: string
+  partition?: number | null
+}
+
 async function request<T>(method: string, path: string, json?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -256,6 +295,13 @@ export const api = {
     request<DevConsumer>('POST', '/api/dev/consumers', body),
   stopDevConsumer: (id: string) => request<void>('POST', `/api/dev/consumers/${e(id)}/stop`),
   removeDevConsumer: (id: string) => request<void>('DELETE', `/api/dev/consumers/${e(id)}`),
+  restartDevConsumer: (id: string) => request<DevConsumer>('POST', `/api/dev/consumers/${e(id)}/start`),
+
+  devProducers: () => get<{ enabled: boolean; maxRate: number; producers: DevProducer[] }>('/api/dev/producers'),
+  startDevProducer: (body: DevProducerStart) => request<DevProducer>('POST', '/api/dev/producers', body),
+  stopDevProducer: (id: string) => request<void>('POST', `/api/dev/producers/${e(id)}/stop`),
+  restartDevProducer: (id: string) => request<DevProducer>('POST', `/api/dev/producers/${e(id)}/start`),
+  removeDevProducer: (id: string) => request<void>('DELETE', `/api/dev/producers/${e(id)}`),
 
   groups: (id: string) => get<GroupSummary[]>(`${c(id)}/groups`),
   group: (id: string, group: string) => get<GroupDetail>(`${c(id)}/groups/${e(group)}`),

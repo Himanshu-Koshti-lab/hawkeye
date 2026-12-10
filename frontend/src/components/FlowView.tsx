@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, type Cluster, type DevConsumer, type GroupLag, type Overview, type TopicDetail } from '../api'
+import { api, type Cluster, type DevConsumer, type DevProducer, type GroupLag, type Overview, type TopicDetail } from '../api'
 import { count, errorText } from '../format'
 import { readQuery, usePoll, writeQuery } from '../hooks'
+import { producerActive } from '../dev'
 import type { Notify } from './ui'
 
 /*
@@ -10,25 +11,26 @@ import type { Notify } from './ui'
  *
  * The motion is driven by real numbers, not a canned animation: every second Hawkeye reads the partitions' latest
  * offsets, the groups' committed offsets and the development consumers' per-partition counts, and turns each change
- * into dots (one dot per record, up to a few per partition per second). Kafka keeps no list of producers, so writes
- * that Hawkeye's own generator did not make are drawn as coming from "other producers".
+ * into dots (one dot per record, up to a few per partition per second). Kafka keeps no list of producers: the
+ * development producers report what they sent, and writes nobody claims are drawn as coming from "other producers".
+ * Each development producer and consumer has its own start / stop / delete buttons on the diagram.
  */
 
 const POLL_MS = 1000
-const W = 1120
+const W = 1180
 const PROD_X = 24
 const PROD_W = 210
 const BROKER_X = 400
 const BROKER_W = 330
 const CONS_X = 866
-const CONS_W = 244
+const CONS_W = 290
 const ROW = 26
 const HEAD = 34
 const GAP = 16
 const TOP = 16
 const MAX_DOTS_PER_LINK = 10
 const MAX_DOTS = 700
-const RATES = [0, 2, 10, 50] as const
+const PRODUCER_RATES = [2, 10, 50] as const
 const MIN_ZOOM = 0.4
 const MAX_ZOOM = 4
 
@@ -57,11 +59,17 @@ interface GroupBox {
   lag: number
   y: number
   h: number
-  members: { id: string; partitions: number[]; y: number }[]
+  members: { id: string; partitions: number[]; y: number; dev?: DevConsumer }[]
+}
+interface ProducerNode {
+  /** a development producer's id, or 'ext' for everyone else */
+  id: string
+  y: number
+  dev?: DevProducer
 }
 interface Layout {
   height: number
-  producers: { id: 'gen' | 'ext'; y: number }[]
+  producers: ProducerNode[]
   brokers: BrokerBox[]
   groups: GroupBox[]
   /** partition → leader broker id (null when offline) */
@@ -74,7 +82,7 @@ interface Layout {
 
 const PROD_H = 64
 
-function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: number | null, groups: GroupLag[], dev: DevConsumer[]): Layout {
+function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: number | null, groups: GroupLag[], dev: DevConsumer[], devProducers: DevProducer[]): Layout {
   const leader = new Map<number, number | null>()
   const rows = new Map<number, { broker: number; y: number; leader: boolean; inSync: boolean }[]>()
   const ids = [...new Set([...brokerIds, ...detail.partitions.flatMap((p) => p.replicas)])].sort((a, b) => a - b)
@@ -107,14 +115,18 @@ function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: num
       owner.set(`${g.groupId}|${p.partition}`, p.member)
       members.set(p.member, (members.get(p.member) ?? new Set()).add(p.partition))
     }
+    // Development consumers show even when stopped, so they can be started again from here.
+    const devBy = new Map<string, DevConsumer>()
     for (const c of dev) {
-      if (c.groupId === g.groupId && (c.status === 'RUNNING' || c.status === 'STARTING') && !members.has(c.clientId)) members.set(c.clientId, new Set())
+      if (c.groupId !== g.groupId) continue
+      devBy.set(c.clientId, c)
+      if (!members.has(c.clientId)) members.set(c.clientId, new Set())
     }
     const list = [...members.entries()].sort(([a], [b]) => a.localeCompare(b))
     const box: GroupBox = { groupId: g.groupId, state: g.state, lag: g.lag, y: gy, h: 0, members: [] }
     let my = gy + HEAD + ROW / 2
     for (const [id, parts] of list) {
-      box.members.push({ id, partitions: [...parts].sort((a, b) => a - b), y: my })
+      box.members.push({ id, partitions: [...parts].sort((a, b) => a - b), y: my, dev: devBy.get(id) })
       my += ROW
     }
     box.h = HEAD + Math.max(1, list.length) * ROW + 8
@@ -123,12 +135,16 @@ function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: num
   })
   const groupsBottom = gy - GAP
 
-  const height = Math.max(brokersBottom, groupsBottom, TOP + 2 * PROD_H + GAP) + TOP
-  const mid = height / 2
-  const producers = [
-    { id: 'gen' as const, y: mid - PROD_H - GAP / 2 },
-    { id: 'ext' as const, y: mid + GAP / 2 },
-  ]
+  // Producers: each development producer on this topic, then everyone else; centred on the brokers.
+  const nodes: Omit<ProducerNode, 'y'>[] = [...devProducers.map((p) => ({ id: p.id, dev: p })), { id: 'ext' }]
+  const stack = nodes.length * PROD_H + (nodes.length - 1) * GAP
+  const height = Math.max(brokersBottom, groupsBottom, TOP + stack) + TOP
+  let py = Math.max(TOP + 4, (height - stack) / 2)
+  const producers = nodes.map((n) => {
+    const node = { ...n, y: py }
+    py += PROD_H + GAP
+    return node
+  })
   return { height, producers, brokers, groups: groupBoxes, leader, rows, owner }
 }
 
@@ -294,8 +310,7 @@ class Engine {
 }
 
 interface Rates {
-  /** msg/s into each partition, split by who wrote them */
-  gen: number
+  /** msg/s written by anyone that is not a development producer */
   ext: number
   partition: Map<number, number>
   /** msg/s read, by `${group}|${member or ''}` */
@@ -305,7 +320,7 @@ interface Rates {
   consumed: number
 }
 
-const emptyRates = (): Rates => ({ gen: 0, ext: 0, partition: new Map(), member: new Map(), live: new Set(), consumed: 0 })
+const emptyRates = (): Rates => ({ ext: 0, partition: new Map(), member: new Map(), live: new Set(), consumed: 0 })
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const fmtRate = (r: number) => (r === 0 ? '0' : r < 10 ? r.toFixed(1) : Math.round(r).toLocaleString('en-US'))
 const short = (id: string) => (id.length > 21 ? `${id.slice(0, 20)}…` : id)
@@ -325,6 +340,12 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   // Groups cost the most to read (list, describe, committed offsets) and commit every few seconds anyway.
   const groups = usePoll(() => (name ? api.topicConsumers(cluster.id, name) : Promise.resolve([])), [cluster.id, name], 2 * POLL_MS)
   const devState = usePoll(api.devConsumers, [], POLL_MS)
+  const prodState = usePoll(api.devProducers, [], POLL_MS)
+  const devProducers = useMemo(
+    // The server lists them in creation order, which stays put when one is stopped and started again.
+    () => (prodState.data?.producers ?? []).filter((p) => p.clusterId === cluster.id && p.topic === name),
+    [prodState.data, cluster.id, name],
+  )
   const dev = useMemo(
     () => (devState.data?.consumers ?? []).filter((c) => c.clusterId === cluster.id && c.topic === name),
     [devState.data, cluster.id, name],
@@ -334,7 +355,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   const groupList = useMemo(() => {
     const out = [...(groups.data ?? [])]
     for (const c of dev) {
-      if ((c.status === 'RUNNING' || c.status === 'STARTING') && !out.some((g) => g.groupId === c.groupId)) {
+      if (!out.some((g) => g.groupId === c.groupId)) {
         out.push({ groupId: c.groupId, state: 'STABLE', members: 0, lag: c.lag ?? 0, partitions: [] })
       }
     }
@@ -343,8 +364,8 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
 
   const brokerIds = useMemo(() => overview?.brokers.map((b) => b.id) ?? [], [overview])
   const layout = useMemo(
-    () => (detail.data ? buildLayout(detail.data, brokerIds, overview?.controllerId ?? null, groupList, dev) : null),
-    [detail.data, brokerIds, overview?.controllerId, groupList, dev],
+    () => (detail.data ? buildLayout(detail.data, brokerIds, overview?.controllerId ?? null, groupList, dev, devProducers) : null),
+    [detail.data, brokerIds, overview?.controllerId, groupList, dev, devProducers],
   )
   const layoutRef = useRef<Layout | null>(null)
   useEffect(() => {
@@ -368,13 +389,44 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   // ---- rates and dots from what changed since the last poll ----
   const [rates, setRates] = useState<Rates>(emptyRates)
   const liveUntil = useRef(new Map<string, number>())
-  const pending = useRef(new Map<number, number>()) // records the generator sent, per partition, not yet seen
+  // Matching offset growth with what development producers reported, per partition. The two come from separate
+  // requests, so either side can be seen first: `credit` is reported-but-not-yet-seen, `unclaimed` is seen-but-not-
+  // yet-reported. Unclaimed growth still unclaimed after 1.5 s was written by someone else.
+  const credit = useRef(new Map<number, { n: number; at: number }>())
+  const unclaimed = useRef(new Map<number, { n: number; at: number }[]>())
+  const prevSent = useRef<{ topic: string; sent: Map<string, number> } | null>(null)
   const prevLatest = useRef<{ at: number; topic: string; latest: Map<number, number> } | null>(null)
   const prevCommitted = useRef<{ at: number; topic: string; committed: Map<string, number> } | null>(null)
   const prevDev = useRef<{ at: number; topic: string; consumed: Map<string, number> } | null>(null)
   const consumeRate = useRef(new Map<string, number>())
 
   const markLive = (key: string) => liveUntil.current.set(key, performance.now() + 3000)
+
+  /** n records from a producer node into a partition leader; some are copied on to the in-sync followers. */
+  const writeDots = (l: Layout, producer: string, partition: number, n: number) => {
+    const lead = l.leader.get(partition)
+    if (lead == null || n <= 0) return
+    const from = anchor(l, K('prod', producer), 'out')
+    const to = anchor(l, K('part', partition, lead), 'in')
+    if (!from || !to) return
+    const followers = (l.rows.get(partition) ?? []).filter((r) => !r.leader && r.inSync)
+    markLive(K('produce', producer, partition))
+    for (const f of followers) markLive(K('replicate', partition, f.broker))
+    const replicate = () => {
+      const ll = layoutRef.current
+      if (!ll) return
+      const out = anchor(ll, K('part', partition, lead), 'out')
+      for (const f of followers) {
+        const fto = anchor(ll, K('part', partition, f.broker), 'out')
+        if (out && fto) engine.current.emit(out, fto, 'replicate', 1, 0, K('part', partition, f.broker))
+      }
+    }
+    // Every third dot that lands is copied on to the followers, so replication shows without doubling the noise.
+    let landed = 0
+    engine.current.emit(from, to, 'produce', Math.min(n, MAX_DOTS_PER_LINK), POLL_MS, K('part', partition, lead), () => {
+      if (landed++ % 3 === 0) replicate()
+    })
+  }
 
   // Writes: latest offsets per partition.
   useEffect(() => {
@@ -388,54 +440,64 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     if (!prev || prev.topic !== name) return
     const dt = Math.max(0.25, (now - prev.at) / 1000)
 
-    let gen = 0
-    let ext = 0
     const partition = new Map<number, number>()
     for (const p of d.partitions) {
       const delta = p.latest - (prev.latest.get(p.partition) ?? p.latest)
-      if (delta <= 0) {
-        partition.set(p.partition, 0)
-        continue
-      }
-      partition.set(p.partition, delta / dt)
-      const mine = Math.min(delta, pending.current.get(p.partition) ?? 0)
-      pending.current.set(p.partition, (pending.current.get(p.partition) ?? 0) - mine)
-      gen += mine
-      ext += delta - mine
-      const lead = l.leader.get(p.partition)
-      if (lead == null) continue
-      const to = anchor(l, K('part', p.partition, lead), 'in')
-      const followers = (l.rows.get(p.partition) ?? []).filter((r) => !r.leader && r.inSync)
-      const replicate = () => {
-        const ll = layoutRef.current
-        if (!ll) return
-        const from = anchor(ll, K('part', p.partition, lead), 'out')
-        for (const f of followers) {
-          const fto = anchor(ll, K('part', p.partition, f.broker), 'out')
-          if (from && fto) engine.current.emit(from, fto, 'replicate', 1, 0, K('part', p.partition, f.broker))
-        }
-      }
-      for (const [who, n] of [['gen', mine], ['ext', delta - mine]] as const) {
-        if (n <= 0 || !to) continue
-        const from = anchor(l, K('prod', who), 'out')
-        if (!from) continue
-        markLive(K('produce', who, p.partition))
-        for (const f of followers) markLive(K('replicate', p.partition, f.broker))
-        const dots = Math.min(n, MAX_DOTS_PER_LINK)
-        // Every third dot that lands is copied on to the followers, so replication shows without doubling the noise.
-        let landed = 0
-        engine.current.emit(from, to, 'produce', dots, POLL_MS, K('part', p.partition, lead), () => {
-          if (landed++ % 3 === 0) replicate()
-        })
-      }
+      partition.set(p.partition, Math.max(0, delta) / dt)
+      if (delta <= 0) continue
+      const c = credit.current.get(p.partition)
+      const matched = Math.min(delta, c?.n ?? 0)
+      if (c) c.n -= matched
+      if (delta > matched) unclaimed.current.set(p.partition, [...(unclaimed.current.get(p.partition) ?? []), { n: delta - matched, at: now }])
     }
-    // Generator records that never showed up (topic recreated, send failed) should not linger.
-    for (const [p, n] of pending.current) if (n > 500) pending.current.set(p, 0)
+    // Whatever stayed unclaimed long enough came from other producers.
+    let ext = 0
+    for (const [part, list] of unclaimed.current) {
+      const keep = list.filter((u) => now - u.at < 1500 && u.n > 0)
+      for (const u of list) {
+        if (now - u.at < 1500 || u.n <= 0) continue
+        ext += u.n
+        writeDots(l, 'ext', part, u.n)
+      }
+      unclaimed.current.set(part, keep)
+    }
+    for (const [part, c] of credit.current) if (now - c.at > 3000) credit.current.delete(part)
 
     const live = new Set<string>()
     for (const [k, until] of liveUntil.current) if (until > now) live.add(k)
-    setRates((r) => ({ ...r, gen: gen / dt, ext: ext / dt, partition, live, member: new Map(consumeRate.current), consumed: [...consumeRate.current.values()].reduce((a, b) => a + b, 0) }))
+    setRates((r) => ({ ...r, ext: ext / dt, partition, live, member: new Map(consumeRate.current), consumed: [...consumeRate.current.values()].reduce((a, b) => a + b, 0) }))
   }, [detail.data, name])
+
+  // Writes by development producers: they report what the brokers acknowledged, per partition, every second.
+  useEffect(() => {
+    const l = layoutRef.current
+    const now = performance.now()
+    const sent = new Map<string, number>()
+    for (const p of devProducers) for (const x of p.partitions) sent.set(K(p.id, x.partition), x.sent)
+    const prev = prevSent.current
+    prevSent.current = { topic: name, sent }
+    if (!prev || prev.topic !== name || !l) return
+    for (const [k, v] of sent) {
+      const [id, part] = k.split('\u0000')
+      const before = prev.sent.get(k) ?? 0 // new producer, or started again: counts begin at 0
+      const delta = v >= before ? v - before : v
+      if (delta <= 0) continue
+      const partition = Number(part)
+      writeDots(l, id, partition, delta)
+      // Claim offset growth already seen, then keep the rest as credit for growth still to come.
+      let left = delta
+      for (const u of unclaimed.current.get(partition) ?? []) {
+        const take = Math.min(left, u.n)
+        u.n -= take
+        left -= take
+      }
+      if (left > 0) {
+        const c = credit.current.get(partition)
+        credit.current.set(partition, { n: (c?.n ?? 0) + left, at: now })
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prodState.data, name])
 
   // Reads: development consumers report per-partition counts every second, so they move smoothly; other groups
   // are drawn from their committed offsets, which move when they commit (often every 5 s).
@@ -498,47 +560,30 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups.data, name])
 
-  // ---- traffic generator: random keys, spread over the partitions, from this browser ----
-  const [genRate, setGenRate] = useState<(typeof RATES)[number]>(0)
-  const genSeq = useRef(0)
-  const parts = chosen?.partitions ?? 0
-  useEffect(() => {
-    if (!genRate || !name || !parts || cluster.readOnly) return
-    const tick = genRate >= 10 ? 250 : 500
-    let stopped = false
-    const id = setInterval(() => {
-      const n = Math.max(1, Math.round((genRate * tick) / 1000))
-      const per = new Map<number, number>()
-      for (let i = 0; i < n; i++) {
-        const p = Math.floor(Math.random() * parts)
-        per.set(p, (per.get(p) ?? 0) + 1)
-      }
-      for (const [p, k] of per) {
-        pending.current.set(p, (pending.current.get(p) ?? 0) + k)
-        const batch = ++genSeq.current
-        api
-          .produce(cluster.id, name, {
-            key: `order-${batch}-{{n}}`,
-            value: JSON.stringify({ order: `${batch}-{{n}}`, amount: Math.round(Math.random() * 50000) / 100, source: 'hawkeye-flow' }),
-            partition: p,
-            headers: [{ key: 'source', value: 'hawkeye-flow' }],
-            count: k,
-          })
-          .catch((e) => {
-            pending.current.set(p, Math.max(0, (pending.current.get(p) ?? 0) - k))
-            if (!stopped) {
-              stopped = true
-              setGenRate(0)
-              notify(`Generator stopped: ${errorText(e)}`, 'bad')
-            }
-          })
-      }
-    }, tick)
-    return () => {
-      stopped = true
-      clearInterval(id)
+  // ---- development producers and consumers: add, start, stop, delete ----
+  const [newRate, setNewRate] = useState<(typeof PRODUCER_RATES)[number]>(10)
+  const act = async (fn: () => Promise<unknown>, ok?: string) => {
+    try {
+      await fn()
+      if (ok) notify(ok)
+    } catch (e) {
+      notify(errorText(e), 'bad')
     }
-  }, [genRate, name, parts, cluster.id, cluster.readOnly, notify])
+    devState.refresh()
+    prodState.refresh()
+  }
+  const startProducer = () =>
+    act(() => api.startDevProducer({ clusterId: cluster.id, topic: name, rate: newRate }), `A producer started on ${name} at ${newRate}/s`)
+  const producerAction = (p: DevProducer, what: 'start' | 'stop' | 'delete') =>
+    act(
+      () => (what === 'start' ? api.restartDevProducer(p.id) : what === 'stop' ? api.stopDevProducer(p.id) : api.removeDevProducer(p.id)),
+      what === 'delete' ? `${p.clientId} deleted` : undefined,
+    )
+  const consumerAction = (c: DevConsumer, what: 'start' | 'stop' | 'delete') =>
+    act(
+      () => (what === 'start' ? api.restartDevConsumer(c.id) : what === 'stop' ? api.stopDevConsumer(c.id) : api.removeDevConsumer(c.id)),
+      what === 'delete' ? `${c.clientId} deleted` : undefined,
+    )
 
   const startConsumer = async () => {
     const groupId = groupList.find((g) => g.groupId.startsWith('hawkeye-flow'))?.groupId ?? `hawkeye-flow-${name}`
@@ -550,11 +595,13 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
       notify(errorText(e), 'bad')
     }
   }
-  const stopConsumers = async () => {
-    const mine = dev.filter((c) => c.groupId.startsWith('hawkeye-flow') && (c.status === 'RUNNING' || c.status === 'STARTING'))
-    await Promise.all(mine.map((c) => api.stopDevConsumer(c.id).catch(() => undefined)))
-    notify(`Stopped ${mine.length} consumer${mine.length === 1 ? '' : 's'}`)
-    devState.refresh()
+  const stopAll = () => {
+    const ps = devProducers.filter(producerActive)
+    const cs = dev.filter((c) => c.status === 'RUNNING' || c.status === 'STARTING')
+    return act(
+      () => Promise.all([...ps.map((p) => api.stopDevProducer(p.id)), ...cs.map((c) => api.stopDevConsumer(c.id))]),
+      `Stopped ${ps.length} producer${ps.length === 1 ? '' : 's'} and ${cs.length} consumer${cs.length === 1 ? '' : 's'}`,
+    )
   }
 
   // ---- zoom (wheel, buttons, + / - / 0 keys) and pan (drag); double-click resets ----
@@ -621,7 +668,9 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   }
 
   const devEnabled = devState.data?.enabled ?? false
-  const flowConsumers = dev.filter((c) => c.groupId.startsWith('hawkeye-flow') && (c.status === 'RUNNING' || c.status === 'STARTING')).length
+  const producersEnabled = prodState.data?.enabled ?? false
+  const running = devProducers.filter(producerActive).length + dev.filter((c) => c.status === 'RUNNING' || c.status === 'STARTING').length
+  const totalIn = [...rates.partition.values()].reduce((a, b) => a + b, 0)
   const totalLag = groupList.reduce((n, g) => n + g.lag, 0)
   const maxMessages = Math.max(1, ...(detail.data?.partitions.map((p) => p.latest - p.earliest) ?? [1]))
 
@@ -641,7 +690,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
             </select>
           </label>
           <span className="pill" title="Records written per second, all producers">
-            <b>in</b> {fmtRate(rates.gen + rates.ext)}/s
+            <b>in</b> {fmtRate(totalIn)}/s
           </span>
           <span className="pill" title="Records read per second, all groups">
             <b>out</b> {fmtRate(rates.consumed)}/s
@@ -650,15 +699,24 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
             <b>lag</b> {count(totalLag)}
           </span>
           <div className="spacer" />
-          <div className="field-inline" title={cluster.readOnly ? 'Read-only cluster: the generator is off' : 'Write test records from Hawkeye (random keys, spread over the partitions)'}>
-            <span className="muted small">generate</span>
+          <div
+            className="field-inline"
+            title={
+              producersEnabled
+                ? 'Start a test producer on this topic at this rate (order-{{n}} keys, JSON values). Each has its own ▶ / ❚❚ / ✕ on the diagram'
+                : 'Development producers are off (HAWKEYE_DEV_PRODUCERS=true)'
+            }
+          >
             <div className="segmented">
-              {RATES.map((r) => (
-                <button key={r} type="button" className={genRate === r ? 'active' : ''} disabled={cluster.readOnly || !name} onClick={() => setGenRate(r)}>
-                  {r === 0 ? 'off' : `${r}/s`}
+              {PRODUCER_RATES.map((r) => (
+                <button key={r} type="button" className={newRate === r ? 'active' : ''} onClick={() => setNewRate(r)}>
+                  {r}/s
                 </button>
               ))}
             </div>
+            <button className="tiny" disabled={!producersEnabled || cluster.readOnly || !name} onClick={startProducer}>
+              + producer
+            </button>
           </div>
           <button
             className="tiny"
@@ -668,9 +726,9 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
           >
             + consumer
           </button>
-          {flowConsumers > 0 && (
-            <button className="tiny" onClick={stopConsumers} title="Stop the test consumers started here">
-              stop consumers
+          {running > 0 && (
+            <button className="tiny" onClick={stopAll} title="Stop every test producer and consumer on this topic (they stay listed, to start again)">
+              ■ stop all
             </button>
           )}
           <button className="tiny" onClick={() => setPaused((p) => !p)} title="Pause or resume the moving dots; the numbers keep updating">
@@ -708,21 +766,33 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
               <Links layout={layout} live={rates.live} />
 
               {layout.producers.map((p) => {
-                const gen = p.id === 'gen'
-                const r = gen ? rates.gen : rates.ext
-                const on = gen ? genRate > 0 : r > 0
+                const d = p.dev
+                const on = d ? producerActive(d) : rates.ext > 0
+                const r = d ? (producerActive(d) ? d.rate : 0) : rates.ext
                 return (
                   <g key={p.id} className={`flow-node ${on ? 'on' : 'off'}`}>
                     <rect x={PROD_X} y={p.y} width={PROD_W} height={PROD_H} rx={9} className="flow-box producer" />
-                    <text x={PROD_X + 14} y={p.y + 24} className="flow-title">
-                      {gen ? '↥ Hawkeye generator' : '↥ Other producers'}
-                    </text>
-                    <text x={PROD_X + 14} y={p.y + 44} className="flow-sub">
-                      {gen ? (genRate ? `${genRate}/s requested` : 'off: pick a rate above') : 'inferred from offsets'}
+                    {d && <circle cx={PROD_X + 16} cy={p.y + 20} r={3.5} className={`flow-status ${d.status.toLowerCase()}`} />}
+                    <text x={PROD_X + (d ? 26 : 14)} y={p.y + 24} className="flow-title">
+                      {d ? d.clientId.replace(/^hawkeye-devp-/, 'producer ') : '↥ Other producers'}
+                      <title>{d ? `${d.clientId} · ${d.status.toLowerCase()} · ${count(d.sent)} sent${d.lastError ? `\n${d.lastError}` : ''}` : 'Writes no test producer reported: other applications'}</title>
                     </text>
                     <text x={PROD_X + PROD_W - 14} y={p.y + 24} className="flow-rate produce" textAnchor="end">
                       {fmtRate(r)}/s
                     </text>
+                    <text x={PROD_X + 14} y={p.y + 46} className="flow-sub">
+                      {d ? `${producerActive(d) ? `${d.targetRate}/s` : d.status.toLowerCase()} · ${count(d.sent)} sent` : 'inferred from offsets'}
+                    </text>
+                    {d && (
+                      <>
+                        {producerActive(d) ? (
+                          <FlowButton x={PROD_X + PROD_W - 52} y={p.y + 36} label="❚❚" title="Stop this producer" onClick={() => producerAction(d, 'stop')} />
+                        ) : (
+                          <FlowButton x={PROD_X + PROD_W - 52} y={p.y + 36} label="▶" title="Start this producer again" onClick={() => producerAction(d, 'start')} />
+                        )}
+                        <FlowButton x={PROD_X + PROD_W - 30} y={p.y + 36} label="✕" title="Delete this producer" danger onClick={() => producerAction(d, 'delete')} />
+                      </>
+                    )}
                   </g>
                 )
               })}
@@ -756,9 +826,9 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                         <text x={BROKER_X + 52} y={r.y + 4} className="flow-role">
                           {r.leader ? 'leader' : r.inSync ? 'follower' : 'out of sync'}
                         </text>
-                        <rect x={BROKER_X + 138} y={r.y - 3} width={90} height={6} rx={3} className="flow-bar-bg" />
-                        <rect x={BROKER_X + 138} y={r.y - 3} width={Math.max(msgs > 0 ? 2 : 0, (90 * msgs) / maxMessages)} height={6} rx={3} className="flow-bar" />
-                        <text x={BROKER_X + 280} y={r.y + 4} className="flow-offset" textAnchor="end">
+                        <rect x={BROKER_X + 128} y={r.y - 3} width={76} height={6} rx={3} className="flow-bar-bg" />
+                        <rect x={BROKER_X + 128} y={r.y - 3} width={Math.max(msgs > 0 ? 2 : 0, (76 * msgs) / maxMessages)} height={6} rx={3} className="flow-bar" />
+                        <text x={BROKER_X + 262} y={r.y + 4} className="flow-offset" textAnchor="end">
                           {count(p.latest)}
                         </text>
                         {r.leader && (
@@ -805,22 +875,33 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                     )}
                     {g.members.map((m) => {
                       const r = rates.member.get(`${g.groupId}|${m.id}`) ?? 0
+                      const c = m.dev
+                      const live = !c || c.status === 'RUNNING' || c.status === 'STARTING'
                       return (
-                        <g key={m.id} className="flow-row member" data-hit={K('mem', g.groupId, m.id)}>
+                        <g key={m.id} className={`flow-row member ${live ? '' : 'stopped'}`} data-hit={K('mem', g.groupId, m.id)}>
                           <rect x={CONS_X + 8} y={m.y - ROW / 2 + 2} width={CONS_W - 16} height={ROW - 4} rx={5} className="flow-row-bg" />
                           <text x={CONS_X + 16} y={m.y + 4} className="flow-member">
                             {m.id.replace(/^hawkeye-dev-/, 'dev-').slice(0, 14)}
                           </text>
                           <text x={CONS_X + 116} y={m.y + 4} className="flow-role">
-                            {m.partitions.length === 0
+                            {!live
+                              ? (c?.status.toLowerCase() ?? '')
+                              : m.partitions.length === 0
                               ? 'idle'
                               : m.partitions.length <= 3
                                 ? m.partitions.map((p) => `P${p}`).join(' ')
                                 : `${m.partitions.slice(0, 2).map((p) => `P${p}`).join(' ')} +${m.partitions.length - 2}`}
                           </text>
-                          <text x={CONS_X + CONS_W - 14} y={m.y + 4} className={`flow-rate small ${r > 0 ? 'consume' : ''}`} textAnchor="end">
-                            {fmtRate(r)}/s
+                          <text x={CONS_X + CONS_W - (c ? 62 : 14)} y={m.y + 4} className={`flow-rate small ${r > 0 ? 'consume' : ''}`} textAnchor="end">
+                            {fmtRate(live ? r : 0)}/s
                           </text>
+                          {c &&
+                            (live ? (
+                              <FlowButton x={CONS_X + CONS_W - 56} y={m.y - 8} label="❚❚" title="Stop this consumer (it leaves the group)" onClick={() => consumerAction(c, 'stop')} />
+                            ) : (
+                              <FlowButton x={CONS_X + CONS_W - 56} y={m.y - 8} label="▶" title="Start this consumer again (it rejoins the group)" onClick={() => consumerAction(c, 'start')} />
+                            ))}
+                          {c && <FlowButton x={CONS_X + CONS_W - 34} y={m.y - 8} label="✕" title="Delete this consumer" danger onClick={() => consumerAction(c, 'delete')} />}
                           <title>{`${m.id}\nreads ${m.partitions.map((p) => `P${p}`).join(', ') || 'nothing (more members than partitions)'}`}</title>
                         </g>
                       )
@@ -868,6 +949,31 @@ function ZoomControls({ zoom, onZoom, onReset }: { zoom: number; onZoom: (factor
   )
 }
 
+/** A small button drawn in the diagram. It stops the pointer from starting a pan. */
+function FlowButton({ x, y, label, title, onClick, danger }: { x: number; y: number; label: string; title: string; onClick: () => void; danger?: boolean }) {
+  return (
+    <g
+      className={`flow-btn ${danger ? 'danger' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-label={title}
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
+    >
+      <rect x={x} y={y} width={20} height={16} rx={4} />
+      <text x={x + 10} y={y + 11.5} textAnchor="middle">
+        {label}
+      </text>
+      <title>{title}</title>
+    </g>
+  )
+}
+
 function ColumnTitle({ x, label }: { x: number; label: string }) {
   return (
     <text x={x} y={10} className="flow-col">
@@ -883,7 +989,7 @@ function Links({ layout, live }: { layout: Layout; live: Set<string> }) {
     if (lead == null) continue
     const into = anchor(layout, K('part', partition, lead), 'in')!
     const out = anchor(layout, K('part', partition, lead), 'out')!
-    for (const who of ['gen', 'ext'] as const) {
+    for (const who of layout.producers.map((p) => p.id)) {
       const from = anchor(layout, K('prod', who), 'out')
       if (from && into) paths.push({ key: K('produce', who, partition), d: pathD(from, into, 'produce'), kind: 'produce', on: live.has(K('produce', who, partition)) })
     }

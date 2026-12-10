@@ -129,7 +129,7 @@ make up            # = docker compose up -d --build --wait
 The first run builds the image (a few minutes: npm and Maven download their dependencies), then starts three brokers,
 waits until they are healthy, and starts Hawkeye. Open <http://localhost:8095>.
 
-Test consumers are on in this stack (`HAWKEYE_DEV_CONSUMERS=true`). Stop with `make down`.
+Test producers and consumers are on in this stack (`HAWKEYE_DEV_PRODUCERS=true`, `HAWKEYE_DEV_CONSUMERS=true`). Stop with `make down`.
 
 ### B. Development (hot reload)
 
@@ -137,7 +137,7 @@ Three terminals:
 
 ```bash
 make kafka         # 1. brokers on localhost:19092, :29092, :39092 (waits until healthy)
-make backend       # 2. Spring Boot on :8095, test consumers on
+make backend       # 2. Spring Boot on :8095, test producers and consumers on
 make frontend      # 3. npm install + Vite on http://localhost:5174
 ```
 
@@ -184,10 +184,12 @@ For SASL / TLS or several clusters, see [Configuration](../README.md#configurati
      -d '{"name":"orders","partitions":6,"replicationFactor":3,"configs":{}}'
    ```
 
-4. **See it move**: open **Overview → Live flow**, pick `orders`, set **generate** to `10/s`, then click
+4. **See it move**: open **Overview → Live flow**, pick `orders`, choose `10/s` and click **+ producer**, then click
    **+ consumer** two or three times. Violet dots go to the partition leaders, grey dots to the followers, and green
-   dots to the consumers. (**+ consumer** needs `HAWKEYE_DEV_CONSUMERS=true`: on in modes A and B.)
-5. Stop the generator (**off**) and the consumers (**stop consumers**) when you are done.
+   dots to the consumers. Each test producer and consumer has ▶ / ❚❚ / ✕ buttons on the diagram to start, stop and
+   delete it. (These need `HAWKEYE_DEV_PRODUCERS=true` and `HAWKEYE_DEV_CONSUMERS=true`: on in modes A and B.)
+   **Producer → Test producers** has the full form: key and value templates, a fixed partition, several instances.
+5. Click **■ stop all** when you are done. Stopped producers and consumers stay listed, to start again.
 
 ## Configuration you will likely touch
 
@@ -195,6 +197,7 @@ For SASL / TLS or several clusters, see [Configuration](../README.md#configurati
 | --- | --- | --- |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:19092,localhost:29092,localhost:39092` | Pointing at another cluster |
 | `KAFKA_CLUSTER_NAME` / `KAFKA_READ_ONLY` | `local` / `false` | Naming it; protecting shared or production clusters |
+| `HAWKEYE_DEV_PRODUCERS` | `false` (on in `make backend` and compose) | Test producers and **+ producer** in Live flow. They write real records until stopped: keep off on shared clusters |
 | `HAWKEYE_DEV_CONSUMERS` | `false` (on in `make backend` and compose) | Test consumers and **+ consumer** in Live flow. They join real groups and commit offsets: keep off on shared clusters |
 | `HAWKEYE_DATA_DIR` | `~/.hawkeye` (`/data` in the image) | Where `clusters.json` goes; empty keeps added clusters in memory only |
 | `PORT` | `8095` | Port clash |
@@ -207,7 +210,7 @@ The full list is in the README's [Configuration](../README.md#configuration) sec
 | --- | --- | --- |
 | Clusters added in the UI | `~/.hawkeye/clusters.json`, or the `hawkeye-data` volume (`/data`) in Docker | Yes |
 | Topics and messages (local Kafka) | Volumes `hawkeye_kafka-1..3` | Yes, until `make kafka-reset` |
-| Test consumers, the Live flow generator | Memory | No: gone when Hawkeye stops or the tab closes |
+| Test producers and consumers | Memory | No: gone when Hawkeye stops |
 
 ```bash
 make down          # stop the Docker stack, keep data
@@ -239,8 +242,9 @@ For Hawkeye itself:
 - **Run the image, not `make backend`.** It needs no flags: the JVM sizes itself from the container memory limit
   (`MaxRAMPercentage=60`, serial GC, C1 only). Give it `requests: {cpu: 100m, memory: 384Mi}` and
   `limits: {memory: 768Mi}`, or more if many people tail topics at once (see [Container limits](#container-limits)).
-- **Leave `HAWKEYE_DEV_CONSUMERS` off** (the default). Test consumers join real groups and commit offsets. The Live
-  flow generator writes real records too: mark the cluster `KAFKA_READ_ONLY=true` wherever that matters.
+- **Leave `HAWKEYE_DEV_PRODUCERS` and `HAWKEYE_DEV_CONSUMERS` off** (the default). Test producers write real records
+  until stopped, and test consumers join real groups and commit offsets. Mark clusters `KAFKA_READ_ONLY=true`
+  wherever writes matter: both are refused there.
 - **Mount `/data`** (or set `HAWKEYE_DATA_DIR`) so clusters added in the UI survive restarts.
 - **Probes**: `/actuator/health/liveness` and `/actuator/health/readiness`.
 - **There is no sign-in yet.** Keep Hawkeye behind your VPN or SSO proxy, or on a trusted network, until
@@ -259,9 +263,9 @@ For Hawkeye itself:
 | A cluster is added, but reads time out | The brokers advertise addresses Hawkeye cannot reach. "Test connection" in the Add cluster dialog lists the advertised addresses |
 | `release version 25 not supported` while building | The JDK is older than 25. Check `java -version` and `JAVA_HOME` |
 | Vite fails to start, or shows syntax errors in `node_modules` | Node older than 24. Upgrade, then delete `frontend/node_modules` and run `make frontend` again |
-| **+ consumer** is greyed out | `HAWKEYE_DEV_CONSUMERS` is off, or the cluster is read-only |
+| **+ producer** or **+ consumer** is greyed out | `HAWKEYE_DEV_PRODUCERS` / `HAWKEYE_DEV_CONSUMERS` is off, or the cluster is read-only |
 | Port 8095 / 5174 already in use | Another Hawkeye is running, or set `PORT=…` (and start Vite with `API_TARGET=http://localhost:<port>`) |
-| Live flow is slow on an old laptop | Use **❚❚ motion** to pause the dots (the numbers keep updating), or use a lower generator rate |
+| Live flow is slow on an old laptop | Use **❚❚ motion** to pause the dots (the numbers keep updating), or stop some test producers |
 
 > **Security:** Hawkeye has no sign-in yet. Anyone who can reach port 8095 can create, purge and delete topics on
 > every writable cluster. Keep it on localhost or a trusted network, and mark shared clusters read-only.

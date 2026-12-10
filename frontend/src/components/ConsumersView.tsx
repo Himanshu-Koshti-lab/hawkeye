@@ -125,7 +125,13 @@ export default function ConsumersView({ cluster, notify }: { cluster: Cluster; n
                   )}
                 </div>
                 {members.map((c) => (
-                  <ConsumerCard key={c.id} c={c} onStop={() => act(() => api.stopDevConsumer(c.id))} onRemove={() => act(() => api.removeDevConsumer(c.id))} />
+                  <ConsumerCard
+                    key={c.id}
+                    c={c}
+                    onStop={() => act(() => api.stopDevConsumer(c.id))}
+                    onStart={() => act(() => api.restartDevConsumer(c.id), `${c.clientId} rejoined ${c.groupId}`)}
+                    onRemove={() => act(() => api.removeDevConsumer(c.id))}
+                  />
                 ))}
               </div>
             )
@@ -213,7 +219,7 @@ function StartForm({
   )
 }
 
-function ConsumerCard({ c, onStop, onRemove }: { c: DevConsumer; onStop: () => void; onRemove: () => void }) {
+function ConsumerCard({ c, onStop, onStart, onRemove }: { c: DevConsumer; onStop: () => void; onStart: () => void; onRemove: () => void }) {
   const s = STATUS[c.status]
   const on = active(c)
   const stats: [string, string, string?, string?][] = [
@@ -247,14 +253,17 @@ function ConsumerCard({ c, onStop, onRemove }: { c: DevConsumer; onStop: () => v
           {c.delayMs > 0 ? `${c.delayMs} ms/msg · ` : ''}started {ago(Date.parse(c.startedAt))}
         </span>
         {on ? (
-          <button className="tiny" onClick={onStop}>
+          <button className="tiny" onClick={onStop} title="Leave the group (it commits first); the stats stay">
             ■ Stop
           </button>
         ) : (
-          <button className="tiny" onClick={onRemove}>
-            Remove
+          <button className="tiny" onClick={onStart} title="Rejoin the group with the same client id, from its committed offsets">
+            ▶ Start
           </button>
         )}
+        <button className="tiny" onClick={onRemove} title={on ? 'Stop it and remove it from the list' : 'Remove it from the list'}>
+          ✕ Delete
+        </button>
       </div>
       {c.lastError && <div className="banner bad" style={{ margin: '0 0 8px' }}>{c.lastError}</div>}
       <div className="dc-body">

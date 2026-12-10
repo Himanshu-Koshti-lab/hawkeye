@@ -7,12 +7,13 @@ import BrokersView from './components/BrokersView'
 import ConsumersView from './components/ConsumersView'
 import FlowView from './components/FlowView'
 import GroupsView from './components/GroupsView'
+import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
 import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Stat, Toast, type Notify } from './components/ui'
 
-const VIEWS: View[] = ['flow', 'topics', 'brokers', 'produce', 'messages', 'groups', 'consumers']
+const VIEWS: View[] = ['flow', 'topics', 'brokers', 'produce', 'producers', 'messages', 'groups', 'consumers']
 
 export default function App() {
   const clusters = usePoll(api.clusters, [])
@@ -123,6 +124,7 @@ export default function App() {
         {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={cluster} overview={o} notify={notify} />}
         {cluster && !unreachable && (view === 'produce' || view === 'messages') && <TopicWorkbench key={id + view} cluster={cluster} mode={view} notify={notify} />}
         {cluster && !unreachable && view === 'groups' && <GroupsView key={id} cluster={cluster} notify={notify} />}
+        {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={cluster} notify={notify} />}
         {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={cluster} notify={notify} />}
       </main>
 
