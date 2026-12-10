@@ -852,7 +852,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                         <rect x={BROKER_X + 128} y={r.y - 3} width={76} height={6} rx={3} className="flow-bar-bg" />
                         <rect x={BROKER_X + 128} y={r.y - 3} width={Math.max(msgs > 0 ? 2 : 0, (76 * msgs) / maxMessages)} height={6} rx={3} className="flow-bar" />
                         <text x={BROKER_X + 262} y={r.y + 4} className="flow-offset" textAnchor="end">
-                          {count(p.latest)}
+                          {count(msgs)}
                         </text>
                         {r.leader && (
                           <text x={BROKER_X + BROKER_W - 14} y={r.y + 4} className={`flow-rate small ${rate > 0 ? 'produce' : ''}`} textAnchor="end">
@@ -860,7 +860,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                           </text>
                         )}
                         <title>
-                          {`P${r.partition} on broker ${b.id}: ${r.leader ? 'leader, takes the writes and serves the reads' : r.inSync ? 'follower, copies the leader' : 'follower, out of sync'}\nlatest offset ${count(p.latest)}, ${count(msgs)} records kept`}
+                          {`P${r.partition} on broker ${b.id}: ${r.leader ? 'leader, takes the writes and serves the reads' : r.inSync ? 'follower, copies the leader' : 'follower, out of sync'}\n${count(msgs)} records kept (offsets ${count(p.earliest)} to ${count(p.latest)}; offsets never go back, so a clean or purge moves the earliest up to the latest)`}
                         </title>
                       </g>
                     )

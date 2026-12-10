@@ -6,6 +6,8 @@
   confirm that names the partitions and the record count. Kafka deletes records per partition, so the follower copies
   on other brokers go too; the topic and all offsets stay. Hidden on read-only clusters. Backed by a new optional
   `broker` parameter on `POST /api/clusters/{id}/topics/{topic}/purge`.
+- Live flow partition rows show the **records kept** instead of the latest offset, so a clean or purge shows as 0.
+  Offsets never go back in Kafka; the range is in the row's tooltip.
 
 ## 0.3.0 — 2026-12-10
 
