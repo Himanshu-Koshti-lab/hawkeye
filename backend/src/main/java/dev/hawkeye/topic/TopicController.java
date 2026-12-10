@@ -80,9 +80,11 @@ public class TopicController {
 		return topics.get(id, topic);
 	}
 
+	/** @param broker only the partitions this broker leads (Live flow's "clean broker"); omit for the whole topic */
 	@PostMapping("/{topic}/purge")
-	public TopicService.TopicDetail purge(@PathVariable String id, @PathVariable String topic) {
-		topics.purge(id, topic);
+	public TopicService.TopicDetail purge(@PathVariable String id, @PathVariable String topic,
+			@RequestParam(required = false) Integer broker) {
+		topics.purge(id, topic, broker);
 		return topics.get(id, topic);
 	}
 

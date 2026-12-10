@@ -128,14 +128,24 @@ public class TopicService {
 		Kafka.await(registry.admin(id).createPartitions(Map.of(topic, NewPartitions.increaseTo(total))).all());
 	}
 
-	/** Deletes every record now in the topic (up to each partition's latest offset). The topic stays. */
-	public void purge(String id, String topic) {
+	/**
+	 * Deletes every record now in the topic (up to each partition's latest offset). The topic stays.
+	 *
+	 * @param leader null: every partition; otherwise only the partitions this broker leads. Records are deleted per
+	 *               partition, so they go from the followers' copies on other brokers too.
+	 */
+	public void purge(String id, String topic, Integer leader) {
 		registry.writable(id);
 		Admin admin = registry.admin(id);
 		TopicDescription t = describe(admin, topic);
+		Set<Integer> led = t.partitions()
+			.stream()
+			.filter(p -> leader == null || (p.leader() != null && !p.leader().isEmpty() && p.leader().id() == leader))
+			.map(TopicPartitionInfo::partition)
+			.collect(Collectors.toSet());
 		Map<TopicPartition, RecordsToDelete> del = new HashMap<>();
 		offsets(admin, List.of(t)).forEach((tp, o) -> {
-			if (o[1] > o[0]) {
+			if (o[1] > o[0] && led.contains(tp.partition())) {
 				del.put(tp, RecordsToDelete.beforeOffset(o[1]));
 			}
 		});

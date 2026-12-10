@@ -134,6 +134,17 @@ class HawkeyeIntegrationTest {
 		Res more = call("POST", "/api/clusters/test/topics/orders/partitions", "{\"count\":4}");
 		assertThat(more.body().get("partitions").size()).isEqualTo(4);
 
+		// Cleaning a broker that leads nothing keeps every record; cleaning the leader empties its partitions.
+		Res none = call("POST", "/api/clusters/test/topics/orders/purge?broker=999", null);
+		assertThat(none.body().get("messages").asLong()).isEqualTo(30);
+		int leader = none.body().get("partitions").get(0).get("leader").asInt();
+		Res cleaned = call("POST", "/api/clusters/test/topics/orders/purge?broker=" + leader, null);
+		for (JsonNode p : cleaned.body().get("partitions")) {
+			if (p.get("leader").asInt() == leader) {
+				assertThat(p.get("earliest").asLong()).isEqualTo(p.get("latest").asLong());
+			}
+		}
+
 		Res purged = call("POST", "/api/clusters/test/topics/orders/purge", null);
 		assertThat(purged.body().get("messages").asLong()).isZero();
 
