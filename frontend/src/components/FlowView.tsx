@@ -3,7 +3,7 @@ import { api, type Cluster, type DevConsumer, type DevProducer, type GroupLag, t
 import { count, errorText } from '../format'
 import { readQuery, usePoll, writeQuery } from '../hooks'
 import { producerActive } from '../dev'
-import type { Notify } from './ui'
+import { Confirm, type Notify } from './ui'
 
 /*
  * Live flow: one topic drawn as producers → brokers (each partition's leader and followers) → consumer groups and
@@ -13,7 +13,8 @@ import type { Notify } from './ui'
  * offsets, the groups' committed offsets and the development consumers' per-partition counts, and turns each change
  * into dots (one dot per record, up to a few per partition per second). Kafka keeps no list of producers: the
  * development producers report what they sent, and writes nobody claims are drawn as coming from "other producers".
- * Each development producer and consumer has its own start / stop / delete buttons on the diagram.
+ * Each development producer and consumer has its own start / stop / delete buttons on the diagram, and each broker a
+ * clean button that deletes the records of the partitions it leads.
  */
 
 const POLL_MS = 1000
@@ -604,6 +605,18 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     )
   }
 
+  // ---- clean a broker: delete the records of the partitions it leads (the topic and its offsets stay) ----
+  const [cleaning, setCleaning] = useState<number | null>(null)
+  const ledBy = (broker: number) => (detail.data?.partitions ?? []).filter((p) => p.leader === broker)
+  const cleanBroker = async (broker: number) => {
+    const parts = ledBy(broker)
+    const n = parts.reduce((a, p) => a + p.latest - p.earliest, 0)
+    await api.purge(cluster.id, name, broker)
+    notify(`Broker ${broker} cleaned: ${count(n)} record${n === 1 ? '' : 's'} deleted from ${parts.length} partition${parts.length === 1 ? '' : 's'} of ${name}`)
+    detail.refresh()
+    groups.refresh()
+  }
+
   // ---- zoom (wheel, buttons, + / - / 0 keys) and pan (drag); double-click resets ----
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
@@ -804,9 +817,19 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                     ◫ broker {b.id}
                   </text>
                   {b.controller && (
-                    <text x={BROKER_X + BROKER_W - 14} y={b.y + 22} className="flow-sub" textAnchor="end">
+                    <text x={BROKER_X + BROKER_W - (cluster.readOnly ? 14 : 42)} y={b.y + 22} className="flow-sub" textAnchor="end">
                       controller
                     </text>
+                  )}
+                  {!cluster.readOnly && (
+                    <FlowButton
+                      x={BROKER_X + BROKER_W - 34}
+                      y={b.y + 9}
+                      label="⌫"
+                      title={`Clean broker ${b.id}: delete the records of the ${name} partitions it leads`}
+                      danger
+                      onClick={() => setCleaning(b.id)}
+                    />
                   )}
                   {b.rows.length === 0 && (
                     <text x={BROKER_X + 14} y={b.y + HEAD + ROW / 2 + 4} className="flow-sub">
@@ -829,7 +852,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                         <rect x={BROKER_X + 128} y={r.y - 3} width={76} height={6} rx={3} className="flow-bar-bg" />
                         <rect x={BROKER_X + 128} y={r.y - 3} width={Math.max(msgs > 0 ? 2 : 0, (76 * msgs) / maxMessages)} height={6} rx={3} className="flow-bar" />
                         <text x={BROKER_X + 262} y={r.y + 4} className="flow-offset" textAnchor="end">
-                          {count(p.latest)}
+                          {count(msgs)}
                         </text>
                         {r.leader && (
                           <text x={BROKER_X + BROKER_W - 14} y={r.y + 4} className={`flow-rate small ${rate > 0 ? 'produce' : ''}`} textAnchor="end">
@@ -837,7 +860,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                           </text>
                         )}
                         <title>
-                          {`P${r.partition} on broker ${b.id}: ${r.leader ? 'leader, takes the writes and serves the reads' : r.inSync ? 'follower, copies the leader' : 'follower, out of sync'}\nlatest offset ${count(p.latest)}, ${count(msgs)} records kept`}
+                          {`P${r.partition} on broker ${b.id}: ${r.leader ? 'leader, takes the writes and serves the reads' : r.inSync ? 'follower, copies the leader' : 'follower, out of sync'}\n${count(msgs)} records kept (offsets ${count(p.earliest)} to ${count(p.latest)}; offsets never go back, so a clean or purge moves the earliest up to the latest)`}
                         </title>
                       </g>
                     )
@@ -929,6 +952,27 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
           </div>
         )}
       </section>
+      {cleaning !== null &&
+        (() => {
+          const parts = ledBy(cleaning)
+          const n = parts.reduce((a, p) => a + p.latest - p.earliest, 0)
+          return (
+            <Confirm title={`Clean broker ${cleaning}?`} action="Clean broker" onClose={() => setCleaning(null)} onConfirm={() => cleanBroker(cleaning)}>
+              {parts.length === 0 ? (
+                <p>
+                  Broker {cleaning} leads no partition of <b>{name}</b>, so there is nothing to clean.
+                </p>
+              ) : (
+                <p>
+                  Deletes the <b>{count(n)}</b> record{n === 1 ? '' : 's'} now in{' '}
+                  {parts.map((p) => `P${p.partition}`).join(', ')} of <b>{name}</b>, the partition{parts.length === 1 ? '' : 's'} broker {cleaning} leads.
+                  Kafka deletes records per partition, so the follower copies on other brokers go too. The topic, its offsets and the
+                  groups' committed offsets stay; producers keep writing. This cannot be undone.
+                </p>
+              )}
+            </Confirm>
+          )
+        })()}
     </div>
   )
 }

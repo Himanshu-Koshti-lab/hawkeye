@@ -271,7 +271,9 @@ export const api = {
     request<TopicDetail>('POST', `${c(id)}/topics`, body),
   deleteTopic: (id: string, topic: string) => request<void>('DELETE', t(id, topic)),
   addPartitions: (id: string, topic: string, count: number) => request<TopicDetail>('POST', `${t(id, topic)}/partitions`, { count }),
-  purge: (id: string, topic: string) => request<TopicDetail>('POST', `${t(id, topic)}/purge`),
+  /** With `broker`, only the partitions that broker leads. */
+  purge: (id: string, topic: string, broker?: number) =>
+    request<TopicDetail>('POST', `${t(id, topic)}/purge${broker === undefined ? '' : `?broker=${broker}`}`),
   topicConfigs: (id: string, topic: string) => get<ConfigItem[]>(`${t(id, topic)}/configs`),
   setTopicConfig: (id: string, topic: string, name: string, value: string | null) =>
     request<void>('PUT', `${t(id, topic)}/configs`, { name, value }),
