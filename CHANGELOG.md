@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Smaller development stack: about 1 GB instead of 2 GB in Docker. Compose brokers start with a 64 MiB heap
+  that grows to 256 MiB, use the serial GC and C1 compiler only, fewer threads, 6-partition internal topics and no
+  GC log, and are capped at 640 MiB each. Hawkeye in compose is capped at 512 MiB. `make backend` runs Maven
+  and the app with small heaps (`DEV_MAVEN_OPTS` / `DEV_JVM_ARGS` override them).
+- The UI stops polling while its tab is hidden and catches up when it is shown again. Live flow reads consumer
+  groups every 2 s.
+- `docs/initialsetup.md`: new measurements, smaller recommended machine, and a "Development sizing vs production"
+  section.
+
 - New **Live flow** screen (sidebar → Overview): one topic drawn as producers → brokers (each partition's leader and
   followers) → consumer groups and their members, with dots moving along the links as records are written,
   replicated and read. Driven by real offsets polled every second; writes Hawkeye did not make show as "other

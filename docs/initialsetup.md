@@ -11,6 +11,7 @@ first time, from a fresh clone to the Live flow screen moving.
 - [First-run check](#first-run-check)
 - [Configuration you will likely touch](#configuration-you-will-likely-touch)
 - [Data, persistence and reset](#data-persistence-and-reset)
+- [Development sizing vs production](#development-sizing-vs-production)
 - [Troubleshooting](#troubleshooting)
 
 ## What runs
@@ -27,15 +28,20 @@ Hawkeye has no database. The only thing it writes is `clusters.json` (clusters a
 
 ### Measured usage
 
-Measured on the local compose stack (3 brokers, a 6-partition RF 3 topic at ~50 records/s, the Live flow screen open,
-about 20 test consumers running):
+The development stack is sized for a laptop (see [Development sizing vs production](#development-sizing-vs-production)).
+Measured with a 6-partition RF 3 topic, about 45 records/s for a minute, 6 test consumers reading it, and the
+topic and group endpoints polled the way Live flow does:
 
-| Process | Memory (RSS) | CPU | Notes |
+| Process | Memory (RSS) | CPU | Before the tuning |
 | --- | --- | --- | --- |
-| Kafka broker (each of 3) | ~540 MiB | 2–4 % of one core | Heap fixed at 384 MiB (`KAFKA_HEAP_OPTS`); the rest is metaspace, threads and buffers |
-| Hawkeye backend | ~330 MiB | 3–6 % of one core | Grows with open live tails (max 20) and test consumers (max 20) |
-| Maven (`make backend` only) | ~460 MiB | idle | The `spring-boot:run` launcher; not there when running the jar or the image |
-| Browser tab, Live flow | modest | one core briefly at 50/s | Up to 700 animated dots; pause motion on slow machines |
+| Kafka broker (each of 3) | ~255 MiB idle, ~280 MiB under load | 1–3 % of one core | ~540 MiB (fixed 384 MiB heap) |
+| Hawkeye in Docker | ~125 MiB idle, ~160–180 MiB under load | 1–4 % of one core | ~330 MiB |
+| Hawkeye with `make backend` | ~150 MiB idle | 1–5 % of one core | ~330 MiB |
+| Maven (`make backend` only) | ~220 MiB | idle | ~460 MiB |
+| Browser tab, Live flow | modest | one core briefly at 50/s | Up to 700 animated dots; pause motion on slow machines. Hidden tabs stop polling |
+
+Totals for the whole stack: about **1 GB** in Docker mode (A) and about **1.2 GB** in development mode (B), plus the
+browser. Before the tuning these were about 2 GB and 2.4 GB.
 
 ### Disk
 
@@ -44,7 +50,7 @@ about 20 test consumers running):
 | `apache/kafka:4.2.0` image | 678 MB |
 | `hawkeye` runtime image | 560 MB |
 | Build-time images (`node:24-alpine`, `eclipse-temurin:25-jdk`), Docker mode only | ~0.7 GB (estimate) |
-| Kafka data volumes | ~1.2 GB each at first start, mostly pre-allocated index files for the 50 `__consumer_offsets` partitions; grows with your data |
+| Kafka data volumes | Under 1 MB each when new; grows with your data. `docker system df` shows more, because index files are pre-allocated as sparse files that take no real disk space |
 | `~/.m2` Maven cache (dev) | ~570 MB |
 | `frontend/node_modules` (dev) | ~100 MB |
 | Hawkeye jar | 44 MB |
@@ -53,11 +59,12 @@ about 20 test consumers running):
 
 | Mode | CPU | Free memory | Free disk |
 | --- | --- | --- | --- |
-| **A. Everything in Docker** (Kafka ×3 + Hawkeye) | 2 cores (4 recommended) | 3 GB (4 GB recommended) | 6 GB |
-| **B. Development** (Kafka ×3 in Docker, backend + Vite on the host) | 4 cores | 4 GB (6 GB recommended) | 7 GB |
+| **A. Everything in Docker** (Kafka ×3 + Hawkeye) | 2 cores | 2 GB (3 GB recommended) | 3 GB |
+| **B. Development** (Kafka ×3 in Docker, backend + Vite on the host) | 2 cores (4 recommended) | 2.5 GB (4 GB recommended) | 3 GB |
 | **C. Hawkeye only**, against an existing cluster | 1 core | 512 MB | 100 MB (jar) or 600 MB (image) |
 
 On macOS and Windows, Docker Desktop's VM must have this memory assigned (Settings → Resources), not only the host.
+Compose caps each broker at 640 MiB and Hawkeye at 512 MiB (`mem_limit`), so the stack cannot grow past about 2.5 GB.
 
 ### Container limits
 
@@ -209,12 +216,45 @@ make kafka-reset   # remove brokers and volumes: deletes ALL topics and messages
 make clean         # delete build output (backend/target, frontend/dist)
 ```
 
+## Development sizing vs production
+
+Everything in this repo that runs Kafka or launches Hawkeye for you is tuned for development: small and quick to
+start, not fast.
+
+| Where | Development setting | Why it is fine for development |
+| --- | --- | --- |
+| `docker-compose.yml`, brokers | Heap `-Xms64m -Xmx256m`, serial GC, C1 compiler only (`-XX:TieredStopAtLevel=1`), 512 KiB thread stacks | Little data and little traffic; GC pauses don't matter |
+| | 6 partitions for `__consumer_offsets`, `__transaction_state` and `__share_group_state` (default 50 each) | A few groups. **Only takes effect when the cluster is created**: run `make kafka-reset` once to get it on an existing cluster (deletes all topics) |
+| | 2 network, 2 I/O and 4 background threads (default 3 / 8 / 10) | A handful of clients |
+| | No GC log (`EXTRA_ARGS: -name kafkaServer`); `mem_limit: 640m` per broker | The default GC log keeps up to 1 GB per broker |
+| `docker-compose.yml`, Hawkeye | `mem_limit: 512m` (heap ~300 MiB from `MaxRAMPercentage=60`) | One user |
+| `Makefile`, `make backend` | Maven `-Xmx192m`; the app `-Xms64m -Xmx256m`, serial GC, C1 only | Same; override with `make backend DEV_JVM_ARGS="…"` or `DEV_MAVEN_OPTS="…"` |
+| UI | Polling stops while the tab is hidden; Live flow reads consumer groups every 2 s instead of every second | Same in production: it only removes wasted load |
+
+### Taking it to production
+
+The compose Kafka cluster is **not** a production cluster: use your managed or platform Kafka, and point Hawkeye at it.
+For Hawkeye itself:
+
+- **Run the image, not `make backend`.** It needs no flags: the JVM sizes itself from the container memory limit
+  (`MaxRAMPercentage=60`, serial GC, C1 only). Give it `requests: {cpu: 100m, memory: 384Mi}` and
+  `limits: {memory: 768Mi}`, or more if many people tail topics at once (see [Container limits](#container-limits)).
+- **Leave `HAWKEYE_DEV_CONSUMERS` off** (the default). Test consumers join real groups and commit offsets. The Live
+  flow generator writes real records too: mark the cluster `KAFKA_READ_ONLY=true` wherever that matters.
+- **Mount `/data`** (or set `HAWKEYE_DATA_DIR`) so clusters added in the UI survive restarts.
+- **Probes**: `/actuator/health/liveness` and `/actuator/health/readiness`.
+- **There is no sign-in yet.** Keep Hawkeye behind your VPN or SSO proxy, or on a trusted network, until
+  authentication lands (first item on the roadmap).
+- If you run your own brokers, start from Kafka's defaults (G1 GC, a heap of 4–6 GB, the default partition and
+  thread counts), not from this compose file.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
 | `Cannot reach local at localhost:19092…` | The brokers are not up yet. Run `make kafka` and wait for "healthy", or check `docker compose ps` |
-| Brokers keep restarting, or containers exit with code 137 | Not enough memory for Docker. Each broker needs ~550 MiB; give Docker at least 3 GB |
+| Brokers keep restarting, or containers exit with code 137 | Out of memory: Docker has too little (give it at least 2 GB), or you loaded a broker past its 640 MiB cap. For heavy local tests, raise `KAFKA_HEAP_OPTS` and `mem_limit` in `docker-compose.yml` |
+| `__consumer_offsets` still has 50 partitions | The cluster was created before the tuning. `make kafka-reset` then `make kafka` (deletes all topics and messages) |
 | Hawkeye in Docker cannot reach brokers on `localhost` | Inside a container, localhost is the container itself. Use broker host names or `host.docker.internal` |
 | A cluster is added, but reads time out | The brokers advertise addresses Hawkeye cannot reach. "Test connection" in the Add cluster dialog lists the advertised addresses |
 | `release version 25 not supported` while building | The JDK is older than 25. Check `java -version` and `JAVA_HOME` |

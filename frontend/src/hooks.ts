@@ -40,11 +40,21 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], intervalMs =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, refresh])
 
-  // Polling is separate so toggling it doesn't clear what's on screen.
+  // Polling is separate so toggling it doesn't clear what's on screen. A hidden tab does not poll (no load on
+  // Hawkeye or Kafka from forgotten tabs); it catches up as soon as it is shown again.
   useEffect(() => {
     if (intervalMs <= 0) return
-    const id = setInterval(refresh, intervalMs)
-    return () => clearInterval(id)
+    const id = setInterval(() => {
+      if (!document.hidden) refresh()
+    }, intervalMs)
+    const onShow = () => {
+      if (!document.hidden) refresh()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onShow)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, intervalMs, refresh])
 

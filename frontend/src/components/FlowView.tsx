@@ -322,7 +322,8 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   }, [name])
 
   const detail = usePoll(() => (name ? api.topic(cluster.id, name) : Promise.resolve(null)), [cluster.id, name], POLL_MS)
-  const groups = usePoll(() => (name ? api.topicConsumers(cluster.id, name) : Promise.resolve([])), [cluster.id, name], POLL_MS)
+  // Groups cost the most to read (list, describe, committed offsets) and commit every few seconds anyway.
+  const groups = usePoll(() => (name ? api.topicConsumers(cluster.id, name) : Promise.resolve([])), [cluster.id, name], 2 * POLL_MS)
   const devState = usePoll(api.devConsumers, [], POLL_MS)
   const dev = useMemo(
     () => (devState.data?.consumers ?? []).filter((c) => c.clusterId === cluster.id && c.topic === name),
