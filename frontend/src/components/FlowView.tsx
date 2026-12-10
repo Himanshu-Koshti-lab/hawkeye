@@ -29,6 +29,14 @@ const TOP = 16
 const MAX_DOTS_PER_LINK = 10
 const MAX_DOTS = 700
 const RATES = [0, 2, 10, 50] as const
+const MIN_ZOOM = 0.4
+const MAX_ZOOM = 4
+
+interface View {
+  k: number
+  x: number
+  y: number
+}
 
 type Kind = 'produce' | 'replicate' | 'consume'
 interface Pt {
@@ -548,6 +556,69 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     devState.refresh()
   }
 
+  // ---- zoom (wheel, buttons, + / - / 0 keys) and pan (drag); double-click resets ----
+  const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 })
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ id: number; px: number; py: number; x: number; y: number } | null>(null)
+  /** Screen point → viewBox units (the SVG is scaled to its box). */
+  const toSvg = (clientX: number, clientY: number): Pt => {
+    const m = svgRef.current?.getScreenCTM()?.inverse()
+    if (!m) return { x: 0, y: 0 }
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m)
+    return { x: p.x, y: p.y }
+  }
+  const zoomAt = (factor: number, at: Pt) =>
+    setView((v) => {
+      const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.k * factor))
+      const f = k / v.k
+      return { k, x: at.x - (at.x - v.x) * f, y: at.y - (at.y - v.y) * f }
+    })
+  const zoomBy = (factor: number) => zoomAt(factor, { x: W / 2, y: (layout?.height ?? 0) / 2 })
+  const resetView = () => setView({ k: 1, x: 0, y: 0 })
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), toSvg(e.clientX, e.clientY))
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLayout, name])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (e.ctrlKey || e.metaKey || e.altKey || t?.closest?.('input, textarea, select, [contenteditable]')) return
+      if (e.key === '+' || e.key === '=') zoomBy(1.25)
+      else if (e.key === '-') zoomBy(0.8)
+      else if (e.key === '0') resetView()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { id: e.pointerId, px: e.clientX, py: e.clientY, x: view.x, y: view.y }
+    setDragging(true)
+  }
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const a = toSvg(d.px, d.py)
+    const b = toSvg(e.clientX, e.clientY)
+    setView((v) => ({ ...v, x: d.x + b.x - a.x, y: d.y + b.y - a.y }))
+  }
+  const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (drag.current?.id !== e.pointerId) return
+    drag.current = null
+    setDragging(false)
+  }
+
   const devEnabled = devState.data?.enabled ?? false
   const flowConsumers = dev.filter((c) => c.groupId.startsWith('hawkeye-flow') && (c.status === 'RUNNING' || c.status === 'STARTING')).length
   const totalLag = groupList.reduce((n, g) => n + g.lag, 0)
@@ -612,7 +683,23 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
 
         {layout && detail.data && (
           <div className="flow-canvas">
-            <svg ref={svgRef} viewBox={`0 0 ${W} ${layout.height}`} width="100%" style={{ maxHeight: 'none' }} role="img" aria-label={`Data flow for ${name}`}>
+            <div className="flow-stage">
+            <ZoomControls zoom={view.k} onZoom={(f) => zoomBy(f)} onReset={resetView} />
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${W} ${layout.height}`}
+              width="100%"
+              height="100%"
+              role="img"
+              aria-label={`Data flow for ${name}`}
+              className={dragging ? 'dragging' : ''}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onDoubleClick={resetView}
+            >
+              <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
               <ColumnTitle x={PROD_X} label="Producers" />
               <ColumnTitle x={BROKER_X} label={`Brokers · ${name}`} />
               <ColumnTitle x={CONS_X} label="Consumer groups" />
@@ -742,7 +829,9 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
               })}
 
               <g ref={layerRef} className="flow-dots" />
+              </g>
             </svg>
+            </div>
             <div className="flow-legend">
               <span>
                 <i className="produce" /> write: producer → partition leader
@@ -758,6 +847,22 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
           </div>
         )}
       </section>
+    </div>
+  )
+}
+
+function ZoomControls({ zoom, onZoom, onReset }: { zoom: number; onZoom: (factor: number) => void; onReset: () => void }) {
+  return (
+    <div className="flow-zoom" onPointerDown={(e) => e.stopPropagation()}>
+      <button className="icon" onClick={() => onZoom(1.25)} disabled={zoom >= MAX_ZOOM} title="Zoom in  (+ or wheel)" aria-label="Zoom in">
+        +
+      </button>
+      <button className="icon flow-zoom-level" onClick={onReset} title="Reset to fit  (0 or double-click)" aria-label="Reset zoom">
+        {Math.round(zoom * 100)}%
+      </button>
+      <button className="icon" onClick={() => onZoom(0.8)} disabled={zoom <= MIN_ZOOM} title="Zoom out  (- or wheel)" aria-label="Zoom out">
+        −
+      </button>
     </div>
   )
 }

@@ -12,6 +12,7 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 | --- | --- |
 | **Clusters** | Several clusters side by side. Some come from configuration, and you can add more in the UI by bootstrap servers (Hawkeye checks that the cluster answers first). Clusters added in the UI are saved in `clusters.json`. A cluster can be **read-only**: you can browse it, but writes are refused. |
 | **Overview** | Brokers, the active KRaft controller, topics, partitions, under-replicated and offline partitions, and size on disk. |
+| **Live flow** | One topic drawn as producers → brokers (each partition's leader and followers) → consumer groups and their members, with dots moving as records are written, replicated and read, driven by offsets polled every second. A built-in generator (2, 10 or 50 records/s) and a **+ consumer** button set it moving. Wheel or `+`/`-` to zoom, drag to pan, `0` or double-click to fit. |
 | **Brokers** | Each broker with its address, rack, leader partitions, replicas and disk use. You can view all of a broker's configs and edit the **dynamic** ones (applied at once, no restart); static ones are shown as read-only. |
 | **Topics** | List, search and show internal topics. Create a topic with partitions, replication factor, retention, cleanup policy and any other configs. Add partitions, purge every message (the topic stays) or delete the topic; destructive actions ask you to type the name. |
 | **Messages** | Read the newest or oldest messages, from an offset or from a time, per partition or all. Search key, value and headers. JSON values are pretty-printed and colour-coded, and binary data is shown as base64. **Live** mode streams new messages as they arrive (server-sent events). |
@@ -30,6 +31,7 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 | ![Brokers](docs/screenshots/04-brokers.png) | ![Consumer groups](docs/screenshots/05-consumer-groups-light.png) |
 | ![Test consumers](docs/screenshots/06-dev-consumers.png) | ![Browse messages](docs/screenshots/09-browse-messages.png) |
 | ![Add cluster](docs/screenshots/08-add-cluster.png) | ![Collapsed sidebar](docs/screenshots/07-sidebar-collapsed.png) |
+| ![Live flow](docs/screenshots/10-live-flow.png) | ![Live flow zoomed in](docs/screenshots/11-live-flow-zoom.png) |
 
 </details>
 

@@ -8,6 +8,8 @@
   producers" (Kafka keeps no list of producers). A built-in generator (2, 10 or 50 records/s, random keys) and a
   "+ consumer" button (test consumer in `hawkeye-flow-<topic>`) set the whole path moving from one screen. Motion
   can be paused and starts paused when the system asks for reduced motion.
+- Live flow zooms and pans: mouse wheel zooms at the cursor, drag pans, `+` / `-` / `0` keys and the on-canvas
+  buttons zoom in, out and back to fit; double-click resets. The diagram fits the panel by default.
 - `GET /api/clusters/{id}/topics/{topic}/consumers` now fills each partition's `member` (the client reading it).
 
 ## 0.2.0 — 2026-12-10
