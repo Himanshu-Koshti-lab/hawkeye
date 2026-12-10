@@ -1,7 +1,8 @@
 # Development
 
 You need Docker, Java 25+ and Node 24+ ([versions and checks](initialsetup.md#software-prerequisites)). Run each of
-these in its own terminal, then open http://localhost:5174; backend and UI reload as you edit:
+these in its own terminal, then open http://localhost:5174. The UI reloads as you edit; restart
+`make backend` after backend changes:
 
 ```bash
 make kafka         # brokers on localhost:19092, :29092, :39092
