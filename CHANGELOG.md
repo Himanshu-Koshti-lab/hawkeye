@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-10
 
 - New **Test producers** screen (sidebar → Producer), the counterpart of Test consumers: start producers inside
   Hawkeye that send a steady stream to a topic (1 to 1,000 records/s each) from a key and value template (`{{n}}`,
