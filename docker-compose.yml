@@ -26,9 +26,24 @@ x-kafka: &kafka
     KAFKA_NUM_PARTITIONS: 3
     KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-    KAFKA_HEAP_OPTS: -Xmx384m -Xms384m
+    # ---- sized for a laptop: this cluster is for development, not load ----
+    # Internal topics default to 50 partitions each (offsets, transactions, share-group state): 6 is plenty here,
+    # and every partition costs open files, index memory and replication work on all three brokers.
+    KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 6
+    KAFKA_TRANSACTION_STATE_LOG_NUM_PARTITIONS: 6
+    KAFKA_SHARE_COORDINATOR_STATE_TOPIC_NUM_PARTITIONS: 6
+    # Fewer threads than the server defaults (3 network, 8 I/O, 10 background).
+    KAFKA_NUM_NETWORK_THREADS: 2
+    KAFKA_NUM_IO_THREADS: 2
+    KAFKA_BACKGROUND_THREADS: 4
+    # Heap starts small and grows to 256 MiB; serial GC and the C1 compiler only use less memory than G1 + C2.
+    KAFKA_HEAP_OPTS: -Xms64m -Xmx256m
+    KAFKA_JVM_PERFORMANCE_OPTS: -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -Djava.awt.headless=true
+    # No GC log (the start script keeps up to 10 x 100 MB of it by default).
+    EXTRA_ARGS: -name kafkaServer
     # On the volume: the image's default (/tmp/kafka-logs) is inside the container, lost when it is recreated.
     KAFKA_LOG_DIRS: /var/lib/kafka/data
+  mem_limit: 640m
   healthcheck:
     test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
     interval: 10s
@@ -77,6 +92,8 @@ services:
       # Local development stack: the Consumers screen can run test consumers.
       HAWKEYE_DEV_CONSUMERS: "true"
     volumes: [hawkeye-data:/data]
+    # The image sizes the heap from this limit (MaxRAMPercentage=60 → ~300 MiB).
+    mem_limit: 512m
     healthcheck:
       # bash for /dev/tcp: the JRE image has no curl or wget.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8095 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]

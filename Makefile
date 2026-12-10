@@ -15,8 +15,12 @@ kafka-reset:
 	docker compose down -v
 
 ## Local development: `make kafka`, then `make backend` and `make frontend` in two terminals, open http://localhost:5174
+## Small JVMs for development: Maven only launches the app, the app gets a 256 MiB heap, serial GC and C1 only.
+DEV_MAVEN_OPTS ?= -Xmx192m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+DEV_JVM_ARGS ?= -Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
+
 backend:
-	cd backend && HAWKEYE_DEV_CONSUMERS=true ./mvnw spring-boot:run
+	cd backend && MAVEN_OPTS="$(DEV_MAVEN_OPTS)" HAWKEYE_DEV_CONSUMERS=true ./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="$(DEV_JVM_ARGS)"
 
 frontend:
 	cd frontend && npm install && npm run dev
