@@ -123,7 +123,11 @@ public class GroupService {
 		return using.stream().map(g -> {
 			var offsets = committed.get(g);
 			ConsumerGroupDescription d = desc.get(g);
-			List<PartitionLag> parts = lags(offsets, latest, Map.of(), topic);
+			Map<TopicPartition, String> owner = new HashMap<>();
+			if (d != null) {
+				d.members().forEach(m -> m.assignment().topicPartitions().forEach(tp -> owner.put(tp, m.clientId())));
+			}
+			List<PartitionLag> parts = lags(offsets, latest, owner, topic);
 			long lag = parts.stream().mapToLong(p -> p.lag() == null ? 0 : p.lag()).sum();
 			return new GroupLag(g, d == null ? "UNKNOWN" : d.groupState().name(), d == null ? 0 : d.members().size(),
 					lag, parts);

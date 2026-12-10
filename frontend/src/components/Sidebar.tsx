@@ -2,7 +2,7 @@ import type { Cluster } from '../api'
 import { useEffect, useRef, useState } from 'react'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'topics' | 'brokers' | 'produce' | 'messages' | 'groups' | 'consumers'
+export type View = 'flow' | 'topics' | 'brokers' | 'produce' | 'messages' | 'groups' | 'consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -25,6 +25,10 @@ interface NavItem {
 
 /** Grouped by what a developer is doing: running Kafka, writing to it, reading from it. */
 const GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Overview',
+    items: [{ id: 'flow', label: 'Live flow', glyph: '⇶', hint: 'Watch records move: producers → partitions → consumers' }],
+  },
   {
     label: 'Kafka management',
     items: [
@@ -132,6 +136,7 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
                   <span className="nav-label">{n.label}</span>
                   {(n.id === 'topics' || n.id === 'brokers') && <span className="nav-num">{counts[n.id] ?? ''}</span>}
                   {n.id === 'consumers' && <span className="tag accent nav-extra">dev</span>}
+                  {n.id === 'flow' && <span className="tag accent nav-extra">live</span>}
                 </button>
               ))}
             </nav>

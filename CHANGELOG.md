@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- New **Live flow** screen (sidebar → Overview): one topic drawn as producers → brokers (each partition's leader and
+  followers) → consumer groups and their members, with dots moving along the links as records are written,
+  replicated and read. Driven by real offsets polled every second; writes Hawkeye did not make show as "other
+  producers" (Kafka keeps no list of producers). A built-in generator (2, 10 or 50 records/s, random keys) and a
+  "+ consumer" button (test consumer in `hawkeye-flow-<topic>`) set the whole path moving from one screen. Motion
+  can be paused and starts paused when the system asks for reduced motion.
+- Live flow zooms and pans: mouse wheel zooms at the cursor, drag pans, `+` / `-` / `0` keys and the on-canvas
+  buttons zoom in, out and back to fit; double-click resets. The diagram fits the panel by default.
+- `GET /api/clusters/{id}/topics/{topic}/consumers` now fills each partition's `member` (the client reading it).
+
 ## 0.2.0 — 2026-12-10
 
 - Sidebar grouped by task: a cluster switcher under the logo (current cluster and its health; others and "Add
