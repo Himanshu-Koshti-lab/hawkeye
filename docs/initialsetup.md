@@ -170,7 +170,7 @@ docker run -d --name hawkeye -p 8095:8095 \
 The brokers' **advertised** addresses must be reachable from wherever Hawkeye runs. `localhost` inside a container
 is the container itself: use the broker host names, or `host.docker.internal` for brokers on your machine.
 
-For SASL / TLS or several clusters, see [Configuration](../README.md#configuration) in the README.
+For SASL / TLS or several clusters, see [configuration.md](configuration.md).
 
 ## First-run check
 
@@ -202,7 +202,7 @@ For SASL / TLS or several clusters, see [Configuration](../README.md#configurati
 | `HAWKEYE_DATA_DIR` | `~/.hawkeye` (`/data` in the image) | Where `clusters.json` goes; empty keeps added clusters in memory only |
 | `PORT` | `8095` | Port clash |
 
-The full list is in the README's [Configuration](../README.md#configuration) section.
+The full list is in [configuration.md](configuration.md).
 
 ## Data, persistence and reset
 
