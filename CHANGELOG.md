@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 — 2026-12-10
 
 - Live flow: every broker has a **⌫ clean** button that deletes the records now in the partitions it leads, after a
   confirm that names the partitions and the record count. Kafka deletes records per partition, so the follower copies
