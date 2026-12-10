@@ -39,6 +39,8 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 
 You need Docker. For local development you also need Java 25+ and Node 24+.
 
+Machine sizing, ports, setup modes and troubleshooting: [docs/initialsetup.md](docs/initialsetup.md).
+
 ```bash
 # Everything in Docker: a 3-broker Kafka cluster (KRaft) and Hawkeye
 make up            # or: docker compose up -d --build --wait
