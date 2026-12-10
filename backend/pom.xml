@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>dev.hawkeye</groupId>
 	<artifactId>hawkeye</artifactId>
-	<version>0.3.0</version>
+	<version>0.3.1</version>
 	<name>hawkeye</name>
 	<description>Hawkeye: Kafka console for clusters, brokers, topics, messages and consumer groups</description>
 
