@@ -1,0 +1,6 @@
+# What Hawkeye runs, the same in every environment. No namespace here: each overlay (deploy/overlays/<env>/) sets it,
+# with what differs per env. Deploy with `make deploy ENV=dev`; `kubectl kustomize deploy/overlays/dev` shows the result.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - hawkeye.yaml

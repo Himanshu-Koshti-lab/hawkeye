@@ -1,0 +1,83 @@
+# Clusters added in the UI are saved in /data/clusters.json: a small volume keeps them across restarts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hawkeye-data
+  labels: {app.kubernetes.io/name: hawkeye, app.kubernetes.io/part-of: hawkeye}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hawkeye
+  labels: {app.kubernetes.io/name: hawkeye, app.kubernetes.io/part-of: hawkeye}
+spec:
+  selector: {app.kubernetes.io/name: hawkeye}
+  ports:
+    - name: http
+      port: 8095
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hawkeye
+  labels: {app.kubernetes.io/name: hawkeye, app.kubernetes.io/part-of: hawkeye}
+spec:
+  # One replica: the volume is ReadWriteOnce, and live tails and test consumers live in the pod's memory.
+  replicas: 1
+  # Recreate, not RollingUpdate: the new pod cannot mount the volume while the old one still holds it.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: hawkeye}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: hawkeye, app.kubernetes.io/part-of: hawkeye}
+    spec:
+      # No Docker-link style env vars (HAWKEYE_PORT=tcp://...) for every Service: they can clash with app settings.
+      enableServiceLinks: false
+      automountServiceAccountToken: false   # the app never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001                      # the volume is writable by the app user
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: hawkeye
+          image: hawkeye:0.3.1               # the release version: bumped with backend/pom.xml
+          imagePullPolicy: IfNotPresent      # loaded into kind by `make deploy`, not pulled from a registry
+          ports:
+            - name: http
+              containerPort: 8095
+          env:
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: KAFKA}   # set by the overlay
+            - {name: KAFKA_CLUSTER_NAME, value: NAME}         # set by the overlay
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}   # the root filesystem is read-only; Tomcat needs a temp dir
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 25m, memory: 320Mi}
+            limits: {memory: 512Mi}    # the JVM heap is 60% of this (JAVA_TOOL_OPTIONS in the Dockerfile)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: hawkeye-data}
+        - name: tmp
+          emptyDir: {}
