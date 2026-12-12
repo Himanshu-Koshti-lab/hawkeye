@@ -6,12 +6,12 @@ resources:
   - namespace.yaml
   - https://github.com/strimzi/strimzi-kafka-operator/releases/download/1.3.1/strimzi-cluster-operator-1.3.1.yaml
 patches:
-  # Watch the infra namespaces instead of only its own.
+  # Watch the infra namespace instead of only its own.
   - target: {kind: Deployment, name: strimzi-cluster-operator}
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/env/0
-        value: {name: STRIMZI_NAMESPACE, value: "infra-dev,infra-qa,infra-prod"}
+        value: {name: STRIMZI_NAMESPACE, value: "infra-dev"}
   # The release file names its service account in the namespace "myproject": point every binding at strimzi-system.
   - target: {kind: "(Cluster)?RoleBinding"}
     patch: |-

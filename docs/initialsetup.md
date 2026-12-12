@@ -181,7 +181,7 @@ sized like the compose brokers. Manifests are in `deploy/`:
 
 | Path | What |
 | --- | --- |
-| `deploy/strimzi/` | Strimzi operator 1.3.1 in `strimzi-system`, once per cluster. It watches `infra-dev`, `infra-qa` and `infra-prod` (RoleBindings in `watched-namespaces.yaml`) |
+| `deploy/strimzi/` | Strimzi operator 1.3.1 in `strimzi-system`, once per cluster. It watches `infra-dev` (RoleBindings in `watched-namespaces.yaml`) |
 | `deploy/base/kafka.yaml` | `Kafka` + `KafkaNodePool`: Kafka 4.3.2, 3 replicas, 1Gi volume each, RF 3 / min ISR 2 |
 | `deploy/base/hawkeye.yaml` | Hawkeye: Deployment, Service, 64 MiB volume for clusters added in the UI |
 | `deploy/overlays/dev/` | namespace `infra-dev` (shared namespace objects), Kafka open to dev namespaces only |
@@ -195,7 +195,7 @@ make status        # Kafka, its pods and volumes, Hawkeye
 The first deploy pulls the operator and Kafka images and forms the quorum, which takes a few minutes.
 
 - Apps connect to `kafka-kafka-bootstrap.infra-dev.svc:9092` (plain text). Strimzi's NetworkPolicy for that port
-  lets in only namespaces labelled `env: dev`, so qa and prod cannot reach dev's Kafka. EDS and ERS in `product-dev`
+  lets in only namespaces labelled `env: dev`. EDS and ERS in `product-dev`
   use it.
 - `make undeploy` deletes Hawkeye and the Kafka cluster but keeps Kafka's volumes (`deleteClaim: false`), so a new
   deploy keeps the topics. To wipe them: `kubectl -n infra-dev delete pvc -l strimzi.io/cluster=kafka`.

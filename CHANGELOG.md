@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Strimzi watches `infra-dev` only.** The qa and prod environments are gone: no RoleBindings in `infra-qa` /
+  `infra-prod`, and `STRIMZI_NAMESPACE` is `infra-dev`. Run `make strimzi-operator` to apply it.
+
 - Runs in the kind cluster, together with the environment's Kafka: `make deploy` installs the **Strimzi** operator
   (1.3.1, namespace `strimzi-system`, watching `infra-dev|qa|prod`) and deploys a 3-node KRaft Kafka 4.3.2 cluster
   plus Hawkeye in `infra-dev`. Apps connect to `kafka-kafka-bootstrap.infra-dev.svc:9092`, and only from dev
