@@ -64,4 +64,3 @@ localhost or a trusted network and mark shared clusters `read-only`. See [docs/s
 - Sign-in with roles (viewer / admin) and an audit log of write actions
 - SASL / TLS settings in the "Add cluster" dialog
 - Schema Registry (Avro / Protobuf decoding)
-- Kubernetes manifests (`deploy/` with Kustomize) for the kind cluster

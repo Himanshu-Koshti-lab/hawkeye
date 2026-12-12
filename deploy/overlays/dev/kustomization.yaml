@@ -1,0 +1,24 @@
+# Hawkeye in the dev environment: namespace infra-dev. Only what differs from deploy/base/ is here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: infra-dev
+resources:
+  - namespace.yaml
+  - ../../base
+patches:
+  # The local Kafka of docker-compose.yml, attached to the kind network by `make deploy` (make kafka-kind), so the
+  # pod reaches the brokers by their internal names. Test consumers and producers stay off: the compose Hawkeye on
+  # :8095 has them, and both would write to the same cluster.
+  - target: {kind: Deployment, name: hawkeye}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: hawkeye}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: hawkeye
+                env:
+                  - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-1:9092,kafka-2:9092,kafka-3:9092"}
+                  - {name: KAFKA_CLUSTER_NAME, value: local}

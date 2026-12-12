@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Runs in the kind cluster: Kustomize manifests in `deploy/` (namespace `infra-dev`, 64 MiB volume for saved
+  clusters) and `make deploy`, `make port-forward` (http://localhost:8195), `make status`, `make undeploy`.
+  `make kafka-kind` attaches the compose brokers to the kind network as `kafka-1..3:9092`. See
+  [docs/initialsetup.md](docs/initialsetup.md#d-in-the-kind-cluster).
+
 ## 0.3.1 — 2026-12-10
 
 - Live flow: every broker has a **⌫ clean** button that deletes the records now in the partitions it leads, after a

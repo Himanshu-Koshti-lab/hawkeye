@@ -104,6 +104,7 @@ node -v              # v24+
 | 5174 | Vite dev server (dev only) | `frontend/vite.config.ts` (`API_TARGET` points its proxy at another backend) |
 | 19092, 29092, 39092 | Local Kafka brokers, from the host | `docker-compose.yml` (`ports` and `KAFKA_ADVERTISED_LISTENERS`) |
 | 9092 / 9093 | Kafka inside the compose network (clients / controllers) | not published |
+| 8195 | Hawkeye in kind (`make port-forward`, dev) | `LOCAL_PORT` in the Makefile |
 
 Check that nothing else is using them before you start:
 
@@ -171,6 +172,30 @@ The brokers' **advertised** addresses must be reachable from wherever Hawkeye ru
 is the container itself: use the broker host names, or `host.docker.internal` for brokers on your machine.
 
 For SASL / TLS or several clusters, see [configuration.md](configuration.md).
+
+### D. In the kind cluster
+
+Hawkeye runs in the namespace `infra-$ENV` (dev: `infra-dev`) next to the other infra apps, with the manifests in
+`deploy/` (Kustomize: `deploy/base/` plus `deploy/overlays/dev/`). It uses the same three compose brokers:
+
+```bash
+make kafka         # brokers in Docker, if not running yet
+make deploy        # Kafka joins the kind network → image → kind load → kubectl apply -k → wait until ready
+make port-forward  # http://localhost:8195
+```
+
+How the pod reaches Kafka: `make kafka-kind` (part of `make deploy`) connects the three broker containers to the
+`kind` Docker network with the aliases `kafka-1..3`, so the pod uses `kafka-1:9092,kafka-2:9092,kafka-3:9092`, the
+brokers' internal listener. Run it again after the broker containers are recreated, because `docker compose up` drops
+the extra network.
+
+- Clusters added in the UI are kept on a 64 MiB volume (`hawkeye-data`), so the Deployment uses `Recreate`.
+- Test producers and consumers are off in kind: the compose Hawkeye on :8095 has them, and both would write to the
+  same cluster.
+- `make status` shows the pod, Service and volume; `make undeploy` deletes Hawkeye and its volume, never the shared
+  namespace. The namespace objects (`deploy/overlays/dev/namespace.yaml`) are identical in every infra repo.
+- There is no sign-in: in kind it is reachable only by port-forward and from pods of the same environment (the
+  namespace's NetworkPolicy).
 
 ## First-run check
 
