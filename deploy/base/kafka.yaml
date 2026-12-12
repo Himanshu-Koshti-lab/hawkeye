@@ -1,0 +1,70 @@
+# Kafka for the apps of one environment, run by the Strimzi operator (deploy/strimzi/, `make strimzi-operator`).
+# Three nodes that are each broker and controller (KRaft, no ZooKeeper), like docker-compose.yml.
+# Apps connect to kafka-kafka-bootstrap.<namespace>.svc:9092 (from the same namespace: kafka-kafka-bootstrap:9092).
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: node                      # pods kafka-node-0, -1, -2
+  labels:
+    strimzi.io/cluster: kafka
+    app.kubernetes.io/part-of: hawkeye
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 1Gi
+        kraftMetadata: shared     # the KRaft metadata log lives on the same volume
+        deleteClaim: false        # topics and messages survive `make undeploy`; delete the PVCs by hand to wipe them
+  # Sized for a laptop, like docker-compose.yml: heap 64-256 MiB, serial GC, C1 compiler only.
+  resources:
+    requests: {cpu: 25m, memory: 320Mi}
+    limits: {memory: 640Mi}
+  jvmOptions:
+    "-Xms": 64m
+    "-Xmx": 256m
+    "-XX":
+      UseSerialGC: "true"
+      TieredStopAtLevel: "1"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+  labels: {app.kubernetes.io/part-of: hawkeye}
+spec:
+  kafka:
+    version: 4.3.2
+    metadataVersion: 4.3-IV0
+    listeners:
+      # Plain text inside the cluster. The brokers talk to each other on their own TLS listener (Strimzi's).
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+        # Strimzi adds a NetworkPolicy for this port. Without peers it would let every namespace in, on top of the
+        # namespace's allow-same-environment policy: only pods of the same environment (set by the overlay).
+        networkPolicyPeers:
+          - namespaceSelector:
+              matchLabels: {env: ENV}
+    config:
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      num.partitions: 3
+      # Topics are created on purpose (Hawkeye, or the app at start-up), not by a typo in a producer.
+      auto.create.topics.enable: false
+      group.initial.rebalance.delay.ms: 0
+      # Internal topics default to 50 partitions each: 6 is plenty here.
+      offsets.topic.num.partitions: 6
+      transaction.state.log.num.partitions: 6
+      share.coordinator.state.topic.num.partitions: 6
+      num.network.threads: 2
+      num.io.threads: 2
+      background.threads: 4
+  # No entity operator (KafkaTopic / KafkaUser resources): topics are managed in Hawkeye.

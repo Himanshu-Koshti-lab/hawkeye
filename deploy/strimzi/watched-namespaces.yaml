@@ -1,0 +1,61 @@
+# What the operator may do in the namespaces it watches (STRIMZI_NAMESPACE in operator/kustomization.yaml): run Kafka.
+# Only the RoleBindings: the ClusterRoles come with the operator. Without them the operator does not start.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: infra-dev
+  name: strimzi-cluster-operator
+  labels: {app: strimzi}
+subjects:
+  - {kind: ServiceAccount, name: strimzi-cluster-operator, namespace: strimzi-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: strimzi-cluster-operator-namespaced}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: infra-dev
+  name: strimzi-cluster-operator-watched
+  labels: {app: strimzi}
+subjects:
+  - {kind: ServiceAccount, name: strimzi-cluster-operator, namespace: strimzi-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: strimzi-cluster-operator-watched}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: infra-qa
+  name: strimzi-cluster-operator
+  labels: {app: strimzi}
+subjects:
+  - {kind: ServiceAccount, name: strimzi-cluster-operator, namespace: strimzi-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: strimzi-cluster-operator-namespaced}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: infra-qa
+  name: strimzi-cluster-operator-watched
+  labels: {app: strimzi}
+subjects:
+  - {kind: ServiceAccount, name: strimzi-cluster-operator, namespace: strimzi-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: strimzi-cluster-operator-watched}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: infra-prod
+  name: strimzi-cluster-operator
+  labels: {app: strimzi}
+subjects:
+  - {kind: ServiceAccount, name: strimzi-cluster-operator, namespace: strimzi-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: strimzi-cluster-operator-namespaced}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: infra-prod
+  name: strimzi-cluster-operator-watched
+  labels: {app: strimzi}
+subjects:
+  - {kind: ServiceAccount, name: strimzi-cluster-operator, namespace: strimzi-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: strimzi-cluster-operator-watched}

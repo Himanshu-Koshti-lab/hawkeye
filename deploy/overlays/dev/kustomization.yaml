@@ -6,9 +6,13 @@ resources:
   - namespace.yaml
   - ../../base
 patches:
-  # The local Kafka of docker-compose.yml, attached to the kind network by `make deploy` (make kafka-kind), so the
-  # pod reaches the brokers by their internal names. Test consumers and producers stay off: the compose Hawkeye on
-  # :8095 has them, and both would write to the same cluster.
+  # Kafka accepts clients from the dev namespaces only (infra-dev, product-dev).
+  - target: {kind: Kafka, name: kafka}
+    patch: |-
+      - op: replace
+        path: /spec/kafka/listeners/0/networkPolicyPeers/0/namespaceSelector/matchLabels/env
+        value: dev
+  # Hawkeye shows the Kafka of its own namespace, run by Strimzi (deploy/base/kafka.yaml).
   - target: {kind: Deployment, name: hawkeye}
     patch: |-
       apiVersion: apps/v1
@@ -20,5 +24,5 @@ patches:
             containers:
               - name: hawkeye
                 env:
-                  - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-1:9092,kafka-2:9092,kafka-3:9092"}
-                  - {name: KAFKA_CLUSTER_NAME, value: local}
+                  - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-kafka-bootstrap:9092"}
+                  - {name: KAFKA_CLUSTER_NAME, value: infra-dev}

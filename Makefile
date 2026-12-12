@@ -1,4 +1,4 @@
-.PHONY: kafka kafka-down kafka-reset kafka-kind backend frontend build run test image up down kind-load deploy status port-forward undeploy clean
+.PHONY: kafka kafka-down kafka-reset strimzi-operator backend frontend build run test image up down kind-load deploy status port-forward undeploy clean
 
 VERSION := $(shell awk '/<artifactId>hawkeye<\/artifactId>/{f=1} f && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' backend/pom.xml)
 IMAGE ?= hawkeye:$(VERSION)
@@ -49,10 +49,12 @@ down:
 	docker compose down
 
 # ---- kind --------------------------------------------------------------------------------------------------------
-# Hawkeye in the local kind cluster: namespace infra-$(ENV), manifests in deploy/overlays/$(ENV)/.
-#   make deploy         Kafka on the kind network → image → load into kind → apply → wait until ready
-#   make port-forward   open http://localhost:$(LOCAL_PORT)
-#   make undeploy       delete Hawkeye and its saved clusters (the shared namespace stays)
+# Hawkeye and the environment's Kafka in the local kind cluster: namespace infra-$(ENV), manifests in deploy/.
+#   make strimzi-operator  once per kind cluster: the Strimzi operator that runs Kafka (also part of make deploy)
+#   make deploy            image → load into kind → apply → wait for Kafka (3 nodes) and Hawkeye
+#   make port-forward      open http://localhost:$(LOCAL_PORT)
+#   make undeploy          delete Hawkeye and Kafka (the Kafka volumes and the shared namespace stay)
+# Apps in infra-$(ENV) and product-$(ENV) connect to kafka-kafka-bootstrap.infra-$(ENV).svc:9092.
 KIND_CLUSTER ?= learn
 ENV          ?= dev
 NS           := infra-$(ENV)
@@ -60,33 +62,33 @@ OVERLAY      := deploy/overlays/$(ENV)
 # Local ports per environment: dev 8195 (8095 is the local run).
 LOCAL_PORT   ?= 8195
 
-## The Kafka containers join the kind Docker network, so pods reach kafka-1..3:9092. Run again after the Kafka
-## containers are recreated (docker compose up drops the extra network).
-kafka-kind:
-	@for n in 1 2 3; do \
-	  c=$$(docker ps -q -f label=com.docker.compose.project=hawkeye -f label=com.docker.compose.service=kafka-$$n); \
-	  test -n "$$c" || { echo "kafka-$$n is not running: make kafka"; exit 1; }; \
-	  docker network connect --alias kafka-$$n kind $$c 2>/dev/null || true; \
-	done; echo "Kafka reachable from kind as kafka-1..3:9092"
+## The Strimzi operator (namespace strimzi-system), shared by every environment. Safe to run again.
+strimzi-operator:
+	kubectl apply --server-side -k deploy/strimzi >/dev/null
+	kubectl -n strimzi-system rollout status deploy/strimzi-cluster-operator --timeout=180s
 
 kind-load: image
 	kind load docker-image $(IMAGE) --name $(KIND_CLUSTER)
 
-deploy: kafka-kind kind-load
+deploy: strimzi-operator kind-load
 	@# Same image tag after a rebuild: if it was already running, restart it so the pod picks up the new image.
 	@existed=$$(kubectl -n $(NS) get deploy/hawkeye -o name 2>/dev/null); \
 	  kubectl apply -k $(OVERLAY) && \
 	  if [ -n "$$existed" ]; then kubectl -n $(NS) rollout restart deploy/hawkeye; fi
+	@# The first start pulls the Kafka image and forms the quorum: a few minutes.
+	kubectl -n $(NS) wait kafka/kafka --for=condition=Ready --timeout=600s
 	kubectl -n $(NS) rollout status deploy/hawkeye --timeout=180s
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:
-	kubectl -n $(NS) get pods,svc,pvc -l app.kubernetes.io/part-of=hawkeye -o wide
+	kubectl -n $(NS) get kafka,kafkanodepool,pods,svc,pvc -l 'app.kubernetes.io/part-of=hawkeye' -o wide
+	kubectl -n $(NS) get pods,pvc -l strimzi.io/cluster=kafka
 
 port-forward:
 	kubectl -n $(NS) port-forward svc/hawkeye $(LOCAL_PORT):8095
 
-## The namespace is shared with the other infra apps, so only Hawkeye's own objects go (its volume too).
+## The namespace is shared with the other infra apps, so only Hawkeye's own objects go, and Kafka. Kafka's volumes
+## stay (deleteClaim: false): `kubectl -n infra-$(ENV) delete pvc -l strimzi.io/cluster=kafka` wipes its data.
 undeploy:
 	kubectl -n $(NS) delete -k deploy/base --ignore-not-found
 
