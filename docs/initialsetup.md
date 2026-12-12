@@ -173,29 +173,37 @@ is the container itself: use the broker host names, or `host.docker.internal` fo
 
 For SASL / TLS or several clusters, see [configuration.md](configuration.md).
 
-### D. In the kind cluster
+### D. In the kind cluster, with Kafka
 
-Hawkeye runs in the namespace `infra-$ENV` (dev: `infra-dev`) next to the other infra apps, with the manifests in
-`deploy/` (Kustomize: `deploy/base/` plus `deploy/overlays/dev/`). It uses the same three compose brokers:
+The repo also deploys the environment's Kafka. In the namespace `infra-$ENV` (dev: `infra-dev`) it runs Hawkeye and a
+3-node Kafka cluster run by the [Strimzi](https://strimzi.io) operator. Each node is broker and controller (KRaft),
+sized like the compose brokers. Manifests are in `deploy/`:
+
+| Path | What |
+| --- | --- |
+| `deploy/strimzi/` | Strimzi operator 1.3.1 in `strimzi-system`, once per cluster. It watches `infra-dev`, `infra-qa` and `infra-prod` (RoleBindings in `watched-namespaces.yaml`) |
+| `deploy/base/kafka.yaml` | `Kafka` + `KafkaNodePool`: Kafka 4.3.2, 3 replicas, 1Gi volume each, RF 3 / min ISR 2 |
+| `deploy/base/hawkeye.yaml` | Hawkeye: Deployment, Service, 64 MiB volume for clusters added in the UI |
+| `deploy/overlays/dev/` | namespace `infra-dev` (shared namespace objects), Kafka open to dev namespaces only |
 
 ```bash
-make kafka         # brokers in Docker, if not running yet
-make deploy        # Kafka joins the kind network → image → kind load → kubectl apply -k → wait until ready
+make deploy        # Strimzi operator → image → kind load → kubectl apply -k → wait for Kafka and Hawkeye
 make port-forward  # http://localhost:8195
+make status        # Kafka, its pods and volumes, Hawkeye
 ```
 
-How the pod reaches Kafka: `make kafka-kind` (part of `make deploy`) connects the three broker containers to the
-`kind` Docker network with the aliases `kafka-1..3`, so the pod uses `kafka-1:9092,kafka-2:9092,kafka-3:9092`, the
-brokers' internal listener. Run it again after the broker containers are recreated, because `docker compose up` drops
-the extra network.
+The first deploy pulls the operator and Kafka images and forms the quorum, which takes a few minutes.
 
-- Clusters added in the UI are kept on a 64 MiB volume (`hawkeye-data`), so the Deployment uses `Recreate`.
-- Test producers and consumers are off in kind: the compose Hawkeye on :8095 has them, and both would write to the
-  same cluster.
-- `make status` shows the pod, Service and volume; `make undeploy` deletes Hawkeye and its volume, never the shared
-  namespace. The namespace objects (`deploy/overlays/dev/namespace.yaml`) are identical in every infra repo.
-- There is no sign-in: in kind it is reachable only by port-forward and from pods of the same environment (the
-  namespace's NetworkPolicy).
+- Apps connect to `kafka-kafka-bootstrap.infra-dev.svc:9092` (plain text). Strimzi's NetworkPolicy for that port
+  lets in only namespaces labelled `env: dev`, so qa and prod cannot reach dev's Kafka. EDS and ERS in `product-dev`
+  use it.
+- `make undeploy` deletes Hawkeye and the Kafka cluster but keeps Kafka's volumes (`deleteClaim: false`), so a new
+  deploy keeps the topics. To wipe them: `kubectl -n infra-dev delete pvc -l strimzi.io/cluster=kafka`.
+- There are no topic or user operators: create topics in Hawkeye, or let apps create theirs on start-up.
+- Test producers and consumers are off in kind. Turn them on with `HAWKEYE_DEV_PRODUCERS` / `HAWKEYE_DEV_CONSUMERS`
+  in the overlay.
+- The Docker brokers are still the cluster for local runs (`make kafka`, modes A to C). Kind no longer uses them.
+- There is no sign-in: in kind, Hawkeye is reachable only by port-forward and from pods of the same environment.
 
 ## First-run check
 

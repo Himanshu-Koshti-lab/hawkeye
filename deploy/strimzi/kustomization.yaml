@@ -1,0 +1,8 @@
+# The Strimzi operator, once per kind cluster (namespace strimzi-system), like CloudNativePG in cnpg-system.
+# It runs the Kafka of every infra environment: it watches infra-dev, infra-qa and infra-prod.
+# Install or upgrade with `make strimzi-operator`; `kubectl kustomize deploy/strimzi` shows the result.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - operator
+  - watched-namespaces.yaml

@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Runs in the kind cluster: Kustomize manifests in `deploy/` (namespace `infra-dev`, 64 MiB volume for saved
-  clusters) and `make deploy`, `make port-forward` (http://localhost:8195), `make status`, `make undeploy`.
-  `make kafka-kind` attaches the compose brokers to the kind network as `kafka-1..3:9092`. See
-  [docs/initialsetup.md](docs/initialsetup.md#d-in-the-kind-cluster).
+- Runs in the kind cluster, together with the environment's Kafka: `make deploy` installs the **Strimzi** operator
+  (1.3.1, namespace `strimzi-system`, watching `infra-dev|qa|prod`) and deploys a 3-node KRaft Kafka 4.3.2 cluster
+  plus Hawkeye in `infra-dev`. Apps connect to `kafka-kafka-bootstrap.infra-dev.svc:9092`, and only from dev
+  namespaces. `make port-forward` opens http://localhost:8195; `make status` and `make undeploy` are also new (undeploy
+  keeps Kafka's volumes). The infra-dev quota allows 15 volumes / 14Gi. See
+  [docs/initialsetup.md](docs/initialsetup.md#d-in-the-kind-cluster-with-kafka).
 
 ## 0.3.1 — 2026-12-10
 
