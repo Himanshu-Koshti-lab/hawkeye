@@ -372,4 +372,28 @@ class HawkeyeIntegrationTest {
 		assertThat(p1.status()).isEqualTo(200);
 		assertThat(p1.body().get("messages").size()).isZero();
 	}
+
+	@Test
+	@Order(11)
+	void namesTheProducersOfATopicFromTheirHeaders() throws Exception {
+		call("POST", "/api/clusters/test/topics", "{\"name\":\"payments\",\"partitions\":2,\"replicationFactor\":1}");
+		Res sent = call("POST", "/api/clusters/test/topics/payments/messages",
+				"{\"value\":\"{{n}}\",\"headers\":[{\"key\":\"app\",\"value\":\"checkout\"}],\"count\":10}");
+		assertThat(sent.status()).isEqualTo(200);
+
+		Res producers = call("GET", "/api/clusters/test/topics/payments/producers", null);
+		assertThat(producers.status()).isEqualTo(200);
+		assertThat(producers.body().size()).isEqualTo(1);
+		JsonNode p = producers.body().get(0);
+		assertThat(p.get("name").asString()).isEqualTo("checkout");
+		assertThat(p.get("nameSource").asString()).isEqualTo("header:app");
+		long records = 0;
+		for (JsonNode part : p.get("partitions")) {
+			records += part.get("records").asLong();
+		}
+		assertThat(records).isEqualTo(10);
+
+		Res none = call("GET", "/api/clusters/test/topics/mostly-empty/producers", null);
+		assertThat(none.status()).isEqualTo(200);
+	}
 }

@@ -21,6 +21,7 @@ POST   /api/clusters/{id}/topics/{topic}/purge         ?broker= only the partiti
 GET    /api/clusters/{id}/topics/{topic}/configs
 PUT    /api/clusters/{id}/topics/{topic}/configs       {name, value}
 GET    /api/clusters/{id}/topics/{topic}/consumers     groups reading it, with lag
+GET    /api/clusters/{id}/topics/{topic}/producers     producers that wrote in the last 5 min: [{producerId, epoch, transactional, name, nameSource, lastTimestamp, partitions: [{partition, records, lastTimestamp}]}]
 GET    /api/clusters/{id}/topics/{topic}/messages      ?mode=latest|earliest|offset|timestamp&partition=&offset=&timestamp=&limit=&q=
 POST   /api/clusters/{id}/topics/{topic}/messages      {key, value, partition, headers:[{key,value}], count}
 GET    /api/clusters/{id}/topics/{topic}/messages/stream   server-sent events: new messages

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, type Cluster, type DevConsumer, type DevProducer, type GroupLag, type Overview, type TopicDetail } from '../api'
+import { api, type Cluster, type DevConsumer, type DevProducer, type GroupLag, type Overview, type TopicDetail, type TopicProducer } from '../api'
 import { count, errorText } from '../format'
 import { readQuery, usePoll, writeQuery } from '../hooks'
 import { producerActive } from '../dev'
@@ -11,8 +11,10 @@ import { Confirm, type Notify } from './ui'
  *
  * The motion is driven by real numbers, not a canned animation: every second Hawkeye reads the partitions' latest
  * offsets, the groups' committed offsets and the development consumers' per-partition counts, and turns each change
- * into dots (one dot per record, up to a few per partition per second). Kafka keeps no list of producers: the
- * development producers report what they sent, and writes nobody claims are drawn as coming from "other producers".
+ * into dots (one dot per record, up to a few per partition per second). Producers: the brokers know every idempotent
+ * or transactional producer (the client default) by producer id with its record count per partition, so each is its
+ * own node, named by its transactional id or a record header when it has one. The development producers report what
+ * they sent themselves. Writes nobody claims (non-idempotent clients) are drawn as coming from "other producers".
  * Each development producer and consumer has its own start / stop / delete buttons on the diagram, and each broker a
  * clean button that deletes the records of the partitions it leads.
  */
@@ -20,6 +22,8 @@ import { Confirm, type Notify } from './ui'
 const POLL_MS = 1000
 /** Consumer rates (from committed offsets) average over this long. */
 const RATE_WINDOW_MS = 10_000
+/** Offset growth no producer has claimed after this long was written by someone else. */
+const CLAIM_MS = 2500
 const W = 1180
 const PROD_X = 24
 const PROD_W = 210
@@ -65,10 +69,11 @@ interface GroupBox {
   members: { id: string; partitions: number[]; y: number; dev?: DevConsumer }[]
 }
 interface ProducerNode {
-  /** a development producer's id, or 'ext' for everyone else */
+  /** a development producer's id, `pid:<producer id>` for an application producer, or 'ext' for writes nobody claims */
   id: string
   y: number
   dev?: DevProducer
+  app?: TopicProducer
 }
 interface Layout {
   height: number
@@ -85,7 +90,7 @@ interface Layout {
 
 const PROD_H = 64
 
-function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: number | null, groups: GroupLag[], dev: DevConsumer[], devProducers: DevProducer[]): Layout {
+function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: number | null, groups: GroupLag[], dev: DevConsumer[], devProducers: DevProducer[], apps: TopicProducer[], showExt: boolean): Layout {
   const leader = new Map<number, number | null>()
   const rows = new Map<number, { broker: number; y: number; leader: boolean; inSync: boolean }[]>()
   const ids = [...new Set([...brokerIds, ...detail.partitions.flatMap((p) => p.replicas)])].sort((a, b) => a - b)
@@ -138,8 +143,13 @@ function buildLayout(detail: TopicDetail, brokerIds: number[], controllerId: num
   })
   const groupsBottom = gy - GAP
 
-  // Producers: each development producer on this topic, then everyone else; centred on the brokers.
-  const nodes: Omit<ProducerNode, 'y'>[] = [...devProducers.map((p) => ({ id: p.id, dev: p })), { id: 'ext' }]
+  // Producers: each development producer on this topic, each application producer, then the writes nobody claims
+  // (only while there are some, or when there is nothing else); centred on the brokers.
+  const nodes: Omit<ProducerNode, 'y'>[] = [
+    ...devProducers.map((p) => ({ id: p.id, dev: p })),
+    ...apps.map((a) => ({ id: `pid:${a.producerId}`, app: a })),
+    ...(showExt || (devProducers.length === 0 && apps.length === 0) ? [{ id: 'ext' }] : []),
+  ]
   const stack = nodes.length * PROD_H + (nodes.length - 1) * GAP
   const height = Math.max(brokersBottom, groupsBottom, TOP + stack) + TOP
   let py = Math.max(TOP + 4, (height - stack) / 2)
@@ -313,8 +323,10 @@ class Engine {
 }
 
 interface Rates {
-  /** msg/s written by anyone that is not a development producer */
+  /** msg/s written that no producer claims */
   ext: number
+  /** msg/s written by each application producer, by producer id */
+  app: Map<number, number>
   partition: Map<number, number>
   /** msg/s read, by `${group}|${member or ''}` */
   member: Map<string, number>
@@ -323,7 +335,7 @@ interface Rates {
   consumed: number
 }
 
-const emptyRates = (): Rates => ({ ext: 0, partition: new Map(), member: new Map(), live: new Set(), consumed: 0 })
+const emptyRates = (): Rates => ({ ext: 0, app: new Map(), partition: new Map(), member: new Map(), live: new Set(), consumed: 0 })
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const fmtRate = (r: number) => (r === 0 ? '0' : r < 10 ? r.toFixed(1) : Math.round(r).toLocaleString('en-US'))
 const short = (id: string) => (id.length > 21 ? `${id.slice(0, 20)}…` : id)
@@ -344,6 +356,8 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   const groups = usePoll(() => (name ? api.topicConsumers(cluster.id, name) : Promise.resolve([])), [cluster.id, name], 2 * POLL_MS)
   const devState = usePoll(api.devConsumers, [], POLL_MS)
   const prodState = usePoll(api.devProducers, [], POLL_MS)
+  // Application producers, as the partition leaders know them (by producer id).
+  const appState = usePoll(() => (name ? api.topicProducers(cluster.id, name) : Promise.resolve([])), [cluster.id, name], POLL_MS)
   const devProducers = useMemo(
     // The server lists them in creation order, which stays put when one is stopped and started again.
     () => (prodState.data?.producers ?? []).filter((p) => p.clusterId === cluster.id && p.topic === name),
@@ -353,6 +367,17 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     () => (devState.data?.consumers ?? []).filter((c) => c.clusterId === cluster.id && c.topic === name),
     [devState.data, cluster.id, name],
   )
+  // Hawkeye's test producers tag their records (header source = client id): they are drawn from their own reports.
+  const apps = useMemo(() => {
+    const devIds = new Set((prodState.data?.producers ?? []).map((p) => p.clientId))
+    return (appState.data ?? [])
+      .filter((a) => !(a.name && (devIds.has(a.name) || a.name.startsWith('hawkeye-devp-'))))
+      .sort((a, b) => a.producerId - b.producerId)
+  }, [appState.data, prodState.data])
+  // The "other producers" node shows while unclaimed writes were seen in the last 30 s.
+  const extSeenAt = useRef(0)
+  const [showExt, setShowExt] = useState(false)
+  const appKey = apps.map((a) => `${a.producerId}:${a.name ?? ''}`).join(',')
 
   // Groups that read this topic; a development consumer's group shows up before its first commit too.
   const groupList = useMemo(() => {
@@ -367,8 +392,10 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
 
   const brokerIds = useMemo(() => overview?.brokers.map((b) => b.id) ?? [], [overview])
   const layout = useMemo(
-    () => (detail.data ? buildLayout(detail.data, brokerIds, overview?.controllerId ?? null, groupList, dev, devProducers) : null),
-    [detail.data, brokerIds, overview?.controllerId, groupList, dev, devProducers],
+    () => (detail.data ? buildLayout(detail.data, brokerIds, overview?.controllerId ?? null, groupList, dev, devProducers, apps, showExt) : null),
+    // apps changes every poll (record counts): lay out again only when the producers themselves change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [detail.data, brokerIds, overview?.controllerId, groupList, dev, devProducers, appKey, showExt],
   )
   const layoutRef = useRef<Layout | null>(null)
   useEffect(() => {
@@ -404,6 +431,28 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   const committedHistory = useRef<{ at: number; topic: string; committed: Map<string, number> }[]>([])
   const prevDev = useRef<{ at: number; topic: string; consumed: Map<string, number> } | null>(null)
   const consumeRate = useRef(new Map<string, number>())
+  const prevApps = useRef<{ topic: string; sent: Map<string, number> } | null>(null)
+  /** Each application producer's record total over the last RATE_WINDOW_MS, for a steady rate. */
+  const appHistory = useRef<{ at: number; topic: string; total: Map<number, number> }[]>([])
+  const appRate = useRef(new Map<number, number>())
+  const shownAt = useRef(0)
+  useEffect(() => {
+    shownAt.current = performance.now()
+  }, [name])
+
+  /** Offset growth a producer reported: claim what was already seen unclaimed, keep the rest as credit. */
+  const claim = (partition: number, n: number, now: number) => {
+    let left = n
+    for (const u of unclaimed.current.get(partition) ?? []) {
+      const take = Math.min(left, u.n)
+      u.n -= take
+      left -= take
+    }
+    if (left > 0) {
+      const c = credit.current.get(partition)
+      credit.current.set(partition, { n: (c?.n ?? 0) + left, at: now })
+    }
+  }
 
   const markLive = (key: string) => liveUntil.current.set(key, performance.now() + 3000)
 
@@ -458,9 +507,9 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     // Whatever stayed unclaimed long enough came from other producers.
     let ext = 0
     for (const [part, list] of unclaimed.current) {
-      const keep = list.filter((u) => now - u.at < 1500 && u.n > 0)
+      const keep = list.filter((u) => now - u.at < CLAIM_MS && u.n > 0)
       for (const u of list) {
-        if (now - u.at < 1500 || u.n <= 0) continue
+        if (now - u.at < CLAIM_MS || u.n <= 0) continue
         ext += u.n
         writeDots(l, 'ext', part, u.n)
       }
@@ -470,7 +519,19 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
 
     const live = new Set<string>()
     for (const [k, until] of liveUntil.current) if (until > now) live.add(k)
-    setRates((r) => ({ ...r, ext: ext / dt, partition, live, member: new Map(consumeRate.current), consumed: [...consumeRate.current.values()].reduce((a, b) => a + b, 0) }))
+    // The first seconds on a topic, before the producers' counts have a previous poll, everything looks unclaimed.
+    if (ext > 0 && now - shownAt.current > 5000) extSeenAt.current = now
+    const extOn = extSeenAt.current > 0 && now - extSeenAt.current < 30_000
+    setShowExt(extOn)
+    setRates((r) => ({
+      ...r,
+      ext: ext / dt,
+      partition,
+      live,
+      member: new Map(consumeRate.current),
+      consumed: [...consumeRate.current.values()].reduce((a, b) => a + b, 0),
+      app: new Map(appRate.current),
+    }))
   }, [detail.data, name])
 
   // Writes by development producers: they report what the brokers acknowledged, per partition, every second.
@@ -489,20 +550,42 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
       if (delta <= 0) continue
       const partition = Number(part)
       writeDots(l, id, partition, delta)
-      // Claim offset growth already seen, then keep the rest as credit for growth still to come.
-      let left = delta
-      for (const u of unclaimed.current.get(partition) ?? []) {
-        const take = Math.min(left, u.n)
-        u.n -= take
-        left -= take
-      }
-      if (left > 0) {
-        const c = credit.current.get(partition)
-        credit.current.set(partition, { n: (c?.n ?? 0) + left, at: now })
-      }
+      claim(partition, delta, now)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prodState.data, name])
+
+  // Writes by application producers: the record count per partition the leaders keep for each producer id.
+  useEffect(() => {
+    const l = layoutRef.current
+    const now = performance.now()
+    const sent = new Map<string, number>()
+    const total = new Map<number, number>()
+    for (const a of apps)
+      for (const p of a.partitions) {
+        sent.set(K(a.producerId, a.epoch, p.partition), p.records)
+        total.set(a.producerId, (total.get(a.producerId) ?? 0) + p.records)
+      }
+    const prev = prevApps.current
+    prevApps.current = { topic: name, sent }
+    const hist = appHistory.current.filter((h) => h.topic === name && now - h.at <= RATE_WINDOW_MS)
+    hist.push({ at: now, topic: name, total })
+    appHistory.current = hist
+    const span = Math.max(0.25, (now - hist[0].at) / 1000)
+    appRate.current = new Map([...total].map(([id, t]) => [id, Math.max(0, t - (hist[0].total.get(id) ?? t)) / span]))
+    if (!prev || prev.topic !== name || !l) return
+    for (const [k, v] of sent) {
+      const [id, , part] = k.split('\u0000')
+      // A producer seen for the first time wrote before this page looked: only growth from now on counts.
+      if (!prev.sent.has(k)) continue
+      const before = prev.sent.get(k) ?? 0
+      const delta = v >= before ? v - before : v
+      if (delta <= 0) continue
+      writeDots(l, `pid:${id}`, Number(part), delta)
+      claim(Number(part), delta, now)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appState.data, name])
 
   // Reads: development consumers report per-partition counts every second, so they move smoothly; other groups
   // are drawn from their committed offsets, which move when they commit (often every 5 s).
@@ -790,6 +873,7 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
 
               {layout.producers.map((p) => {
                 const d = p.dev
+                if (p.app) return <AppProducer key={p.id} a={p.app} y={p.y} rate={rates.app.get(p.app.producerId) ?? 0} />
                 const on = d ? producerActive(d) : rates.ext > 0
                 const r = d ? (producerActive(d) ? d.rate : 0) : rates.ext
                 return (
@@ -798,13 +882,13 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
                     {d && <circle cx={PROD_X + 16} cy={p.y + 20} r={3.5} className={`flow-status ${d.status.toLowerCase()}`} />}
                     <text x={PROD_X + (d ? 26 : 14)} y={p.y + 24} className="flow-title">
                       {d ? d.clientId.replace(/^hawkeye-devp-/, 'producer ') : '↥ Other producers'}
-                      <title>{d ? `${d.clientId} · ${d.status.toLowerCase()} · ${count(d.sent)} sent${d.lastError ? `\n${d.lastError}` : ''}` : 'Writes no test producer reported: other applications'}</title>
+                      <title>{d ? `${d.clientId} · ${d.status.toLowerCase()} · ${count(d.sent)} sent${d.lastError ? `\n${d.lastError}` : ''}` : 'Writes no producer claims: clients with idempotence off, which the brokers keep no state for'}</title>
                     </text>
                     <text x={PROD_X + PROD_W - 14} y={p.y + 24} className="flow-rate produce" textAnchor="end">
                       {fmtRate(r)}/s
                     </text>
                     <text x={PROD_X + 14} y={p.y + 46} className="flow-sub">
-                      {d ? `${producerActive(d) ? `${d.targetRate}/s` : d.status.toLowerCase()} · ${count(d.sent)} sent` : 'inferred from offsets'}
+                      {d ? `${producerActive(d) ? `${d.targetRate}/s` : d.status.toLowerCase()} · ${count(d.sent)} sent` : 'not idempotent · from offsets'}
                     </text>
                     {d && (
                       <>
@@ -1064,6 +1148,36 @@ function Links({ layout, live }: { layout: Layout; live: Set<string> }) {
       {paths.map((p) => (
         <path key={p.key} d={p.d} className={`flow-link ${p.kind} ${p.on ? 'on' : ''}`} />
       ))}
+    </g>
+  )
+}
+
+/**
+ * An application producer: its name (transactional id or record header) or producer id, its write rate from the
+ * record counts the partition leaders keep, and which partitions it writes to.
+ */
+function AppProducer({ a, y, rate }: { a: TopicProducer; y: number; rate: number }) {
+  const total = a.partitions.reduce((n, p) => n + p.records, 0)
+  const parts = a.partitions.map((p) => `P${p.partition}`)
+  const title = a.name ?? `producer ${a.producerId}`
+  const how = a.nameSource === 'transactional-id' ? 'its transactional.id' : a.nameSource?.startsWith('header:') ? `the record header "${a.nameSource.slice(7)}"` : null
+  return (
+    <g className={`flow-node ${rate > 0 ? 'on' : 'off'}`}>
+      <rect x={PROD_X} y={y} width={PROD_W} height={PROD_H} rx={9} className="flow-box producer" />
+      <text x={PROD_X + 14} y={y + 24} className="flow-title">
+        ↥ {title.length > 17 ? `${title.slice(0, 16)}…` : title}
+        <title>
+          {`${title}\nproducer id ${a.producerId} · epoch ${a.epoch}${a.transactional ? ' · transactional' : ''}\n${count(total)} records this epoch · writes ${parts.join(', ')}\n${
+            how ? `Named from ${how}.` : 'No name: set a "producer" (or app / service) header on its records, or use a transactional.id.'
+          }`}
+        </title>
+      </text>
+      <text x={PROD_X + PROD_W - 14} y={y + 24} className="flow-rate produce" textAnchor="end">
+        {fmtRate(rate)}/s
+      </text>
+      <text x={PROD_X + 14} y={y + 46} className="flow-sub">
+        {a.name ? `id ${a.producerId}` : `id ${a.producerId} · no name header`} · {parts.length <= 3 ? parts.join(' ') : `${parts.length} partitions`}
+      </text>
     </g>
   )
 }

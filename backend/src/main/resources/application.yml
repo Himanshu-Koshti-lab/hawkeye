@@ -34,6 +34,9 @@ hawkeye:
     enabled: ${HAWKEYE_DEV_PRODUCERS:false}
     max: 10
     max-rate: 1000
+  # Live flow names each producer by the first of these record headers it finds on the producer's last write
+  # (brokers keep no client id). Have your producers set one, e.g. `producer: billing-service`.
+  producer-name-headers: ${HAWKEYE_PRODUCER_NAME_HEADERS:producer,app,application,service,source,client-id,ers-producer}
   max-messages: 500
   max-scan: 5000
   api-timeout: 15s
