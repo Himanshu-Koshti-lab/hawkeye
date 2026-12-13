@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-13
 
 - **kind: one-click sign-in survives restarts.** The dev overlay sets the seed passwords to `admin@dev` /
   `viewer@dev`, as the docs said. Left blank, every start picked new random ones that no longer matched the stored
