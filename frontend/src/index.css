@@ -313,6 +313,10 @@ tr.row:hover td { background: var(--hover-tint); }
 tr.row.selected td { background: var(--accent-soft); }
 tr.row.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 tr.row.selected td.name { color: var(--heading); }
+/* Consumers: a group's consumers sit under it, lighter and indented. */
+tr.row.member td { padding-top: 3px; padding-bottom: 3px; border-top: none; }
+tr.row.member td.member-name { padding-left: 22px; font-weight: 400; color: var(--text2); }
+tr.row.selected.member td:first-child { box-shadow: inset 3px 0 0 var(--accent-soft); }
 .bar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent-line); vertical-align: middle; margin-left: 8px; }
 
 /* ============================================================

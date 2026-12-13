@@ -18,7 +18,6 @@ export default function BrokersView({ cluster, overview, notify }: { cluster: Cl
       <section className="card list">
         <div className="list-head">
           <span className="list-title">Brokers</span>
-          <span className="muted small">{brokers.length} online</span>
         </div>
         <div className="table-wrap">
           <table>

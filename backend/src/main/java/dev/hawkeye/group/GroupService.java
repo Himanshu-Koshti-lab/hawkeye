@@ -44,8 +44,9 @@ public class GroupService {
 	public record Member(String memberId, String clientId, String host, List<String> partitions) {
 	}
 
+	/** @param consumers the active members, so the list shows each group with its consumers */
 	public record GroupSummary(String groupId, String state, String type, int members, List<String> topics,
-			long lag) {
+			long lag, List<Member> consumers) {
 	}
 
 	public record GroupDetail(String groupId, String state, String type, String assignor, Integer coordinator,
@@ -77,7 +78,7 @@ public class GroupService {
 			}
 			return new GroupSummary(g, d == null ? "UNKNOWN" : d.groupState().name(),
 					d == null ? null : d.type().name(), d == null ? 0 : d.members().size(), List.copyOf(topics),
-					totalLag(offsets, latest));
+					totalLag(offsets, latest), d == null ? List.of() : members(d));
 		}).sorted(Comparator.comparing(GroupSummary::groupId)).toList();
 	}
 
@@ -89,12 +90,8 @@ public class GroupService {
 		}
 		var offsets = committed(admin, List.of(groupId)).getOrDefault(groupId, Map.of());
 		Map<TopicPartition, String> owner = new HashMap<>();
-		List<Member> members = new ArrayList<>();
-		for (MemberDescription m : d.members()) {
-			List<String> parts = m.assignment().topicPartitions().stream().map(TopicPartition::toString).sorted().toList();
-			m.assignment().topicPartitions().forEach(tp -> owner.put(tp, m.clientId()));
-			members.add(new Member(m.consumerId(), m.clientId(), m.host(), parts));
-		}
+		d.members().forEach(m -> m.assignment().topicPartitions().forEach(tp -> owner.put(tp, m.clientId())));
+		List<Member> members = members(d);
 		Map<TopicPartition, Long> latest = latest(admin, offsets.keySet());
 		List<PartitionLag> parts = lags(offsets, latest, owner, null);
 		return new GroupDetail(groupId, d.groupState().name(), d.type().name(), d.partitionAssignor(),
@@ -162,6 +159,16 @@ public class GroupService {
 	public void delete(String id, String groupId) {
 		registry.writable(id);
 		Kafka.await(registry.admin(id).deleteConsumerGroups(List.of(groupId)).all());
+	}
+
+	private static List<Member> members(ConsumerGroupDescription d) {
+		List<Member> out = new ArrayList<>();
+		for (MemberDescription m : d.members()) {
+			List<String> parts = m.assignment().topicPartitions().stream().map(TopicPartition::toString).sorted().toList();
+			out.add(new Member(m.consumerId(), m.clientId(), m.host(), parts));
+		}
+		out.sort(Comparator.comparing(Member::clientId));
+		return out;
 	}
 
 	private static List<String> groupIds(Admin admin) {

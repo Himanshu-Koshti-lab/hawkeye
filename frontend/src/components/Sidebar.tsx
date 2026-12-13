@@ -2,7 +2,7 @@ import type { Cluster } from '../api'
 import { useEffect, useRef, useState } from 'react'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'flow' | 'topics' | 'brokers' | 'produce' | 'producers' | 'messages' | 'groups' | 'consumers'
+export type View = 'flow' | 'messages' | 'topics' | 'brokers' | 'producers' | 'consumers' | 'dev-producers' | 'dev-consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -13,7 +13,6 @@ interface Props {
   onAdd: () => void
   view: View
   onView: (v: View) => void
-  counts: { topics?: number; brokers?: number }
 }
 
 interface NavItem {
@@ -23,11 +22,14 @@ interface NavItem {
   hint: string
 }
 
-/** Grouped by what a developer is doing: running Kafka, writing to it, reading from it. */
+/** Grouped by what a developer is doing: watching Kafka, running it, who writes to it, who reads it, test traffic. */
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Overview',
-    items: [{ id: 'flow', label: 'Live flow', glyph: '⇶', hint: 'Watch records move: producers → partitions → consumers' }],
+    items: [
+      { id: 'flow', label: 'Live flow', glyph: '⇶', hint: 'Watch records move: producers → partitions → consumers' },
+      { id: 'messages', label: 'Browse messages', glyph: '↧', hint: 'Read or live-tail a topic' },
+    ],
   },
   {
     label: 'Kafka management',
@@ -38,17 +40,17 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: 'Producer',
-    items: [
-      { id: 'produce', label: 'Produce messages', glyph: '↥', hint: 'Send messages to a topic' },
-      { id: 'producers', label: 'Test producers', glyph: '◁', hint: 'Producers for development: a steady stream of records, with stats' },
-    ],
+    items: [{ id: 'producers', label: 'Producers', glyph: '↥', hint: 'Every producer writing to the cluster; click one for its partitions' }],
   },
   {
     label: 'Consumer',
+    items: [{ id: 'consumers', label: 'Consumers', glyph: '⧉', hint: 'Consumer groups with their consumers and lag; reset or delete a group' }],
+  },
+  {
+    label: 'Development',
     items: [
-      { id: 'messages', label: 'Browse messages', glyph: '↧', hint: 'Read or live-tail a topic' },
-      { id: 'groups', label: 'Consumer groups', glyph: '⧉', hint: 'Groups, members, lag; reset offsets' },
-      { id: 'consumers', label: 'Test consumers', glyph: '▷', hint: 'Consumers for development, with stats' },
+      { id: 'dev-producers', label: 'Test producers', glyph: '◁', hint: 'Start producers for development: a steady stream of records, with stats' },
+      { id: 'dev-consumers', label: 'Test consumers', glyph: '▷', hint: 'Start consumers for development, with stats' },
     ],
   },
 ]
@@ -70,10 +72,10 @@ function initials(name: string) {
 }
 
 /**
- * Left rail: brand, cluster switcher, views grouped as Kafka management / Producer / Consumer, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
+ * Left rail: brand, cluster switcher, views grouped as Overview / Kafka management / Producer / Consumer / Development, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
  * this browser. Collapsed, every item keeps its name as a tooltip.
  */
-export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView, counts }: Props) {
+export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView }: Props) {
   const [collapsed, setCollapsed] = useState(initiallyCollapsed)
   const toggle = () =>
     setCollapsed((c) => {
@@ -137,8 +139,6 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
                 >
                   <span className="nav-glyph">{n.glyph}</span>
                   <span className="nav-label">{n.label}</span>
-                  {(n.id === 'topics' || n.id === 'brokers') && <span className="nav-num">{counts[n.id] ?? ''}</span>}
-                  {(n.id === 'consumers' || n.id === 'producers') && <span className="tag accent nav-extra">dev</span>}
                   {n.id === 'flow' && <span className="tag accent nav-extra">live</span>}
                 </button>
               ))}

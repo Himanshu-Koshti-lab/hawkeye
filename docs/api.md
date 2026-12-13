@@ -34,7 +34,8 @@ POST   /api/dev/producers                              {clusterId, topic, rate, 
 POST   /api/dev/producers/{id}/stop
 POST   /api/dev/producers/{id}/start                   same settings and client id; record numbers carry on
 DELETE /api/dev/producers/{id}
-GET    /api/clusters/{id}/groups
+GET    /api/clusters/{id}/producers                    producers the partition leaders know, by producer id, with their partitions
+GET    /api/clusters/{id}/groups                       each with its active consumers (client id, host, partitions)
 GET    /api/clusters/{id}/groups/{group}
 POST   /api/clusters/{id}/groups/{group}/reset         {topic, to: earliest|latest}
 DELETE /api/clusters/{id}/groups/{group}
