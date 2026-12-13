@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-13
 
 - **Sign-in, as in Red Skull.** Every screen and API call now needs a sign-in. Users are in PostgreSQL (`hk_user`,
   bcrypt cost 12; Flyway migrations), with roles `ADMIN` (every change) and `VIEWER` (read-only: the server refuses
