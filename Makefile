@@ -1,7 +1,9 @@
-.PHONY: kafka kafka-down kafka-reset strimzi-operator backend frontend build run test image up down kind-load deploy status port-forward undeploy clean
+.PHONY: kafka kafka-down kafka-reset strimzi-operator backend frontend build run test image up down kind-load pgaas-token check-token deploy status port-forward undeploy clean
 
 VERSION := $(shell awk '/<artifactId>hawkeye<\/artifactId>/{f=1} f && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' backend/pom.xml)
 IMAGE ?= hawkeye:$(VERSION)
+# `source` (scripts/pgaas-db.sh) is a bash builtin.
+SHELL := /bin/bash
 
 ## Local 3-broker Kafka (KRaft) on localhost:19092, :29092, :39092
 kafka:
@@ -15,12 +17,15 @@ kafka-reset:
 	docker compose down -v
 
 ## Local development: `make kafka`, then `make backend` and `make frontend` in two terminals, open http://localhost:5174
+## The backend signs users in against Hawkeye's PGaas database from kind (scripts/pgaas-db.sh), so `make deploy`
+## must have run once. The dev profile lists admin / viewer on the login page for one-click sign-in.
 ## Small JVMs for development: Maven only launches the app, the app gets a 256 MiB heap, serial GC and C1 only.
 DEV_MAVEN_OPTS ?= -Xmx192m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
 DEV_JVM_ARGS ?= -Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
 
 backend:
-	cd backend && MAVEN_OPTS="$(DEV_MAVEN_OPTS)" ./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="$(DEV_JVM_ARGS)"
+	source scripts/pgaas-db.sh && cd backend && MAVEN_OPTS="$(DEV_MAVEN_OPTS)" ./mvnw spring-boot:run \
+	  -Dspring-boot.run.profiles=dev -Dspring-boot.run.jvmArguments="$(DEV_JVM_ARGS)"
 
 frontend:
 	cd frontend && npm install && npm run dev
@@ -31,9 +36,9 @@ build:
 	cd backend && ./mvnw -q -DskipTests package
 
 run: build
-	java -jar backend/target/hawkeye-$(VERSION).jar
+	source scripts/pgaas-db.sh && java -jar backend/target/hawkeye-$(VERSION).jar --spring.profiles.active=dev
 
-## Backend tests (needs Docker: the integration test starts its own Kafka) and the UI type check + lint
+## Backend tests (needs Docker: the integration test starts its own Kafka and PostgreSQL) and the UI type check + lint
 test:
 	cd backend && ./mvnw -q test
 	cd frontend && npm run build && npm run lint
@@ -70,14 +75,30 @@ strimzi-operator:
 kind-load: image
 	kind load docker-image $(IMAGE) --name $(KIND_CLUSTER)
 
-deploy: strimzi-operator kind-load
+## Save the PGaas app token for hawkeye/$(ENV) (a PGaas admin issues it on the Registry screen). Not echoed.
+pgaas-token:
+	@kubectl apply -f $(OVERLAY)/namespace.yaml >/dev/null
+	@printf "PGaas app token for hawkeye/$(ENV): "; stty -echo 2>/dev/null; read token; stty echo 2>/dev/null; echo; \
+	  test -n "$$token" || { echo "no token given"; exit 1; }; \
+	  kubectl -n $(NS) create secret generic hawkeye-pgaas-token --from-literal=PGAAS_TOKEN="$$token" \
+	    --dry-run=client -o yaml | kubectl apply -f - >/dev/null && echo "secret/hawkeye-pgaas-token saved"
+	@kubectl -n $(NS) rollout restart deploy/hawkeye-pgaas-agent >/dev/null 2>&1 || true
+
+check-token:
+	@kubectl -n $(NS) get secret hawkeye-pgaas-token >/dev/null 2>&1 || \
+	  { echo "No PGaas app token yet: ask a PGaas admin to issue one for hawkeye/$(ENV), then run: make pgaas-token"; exit 1; }
+
+deploy: strimzi-operator kind-load check-token
 	@# Same image tag after a rebuild: if it was already running, restart it so the pod picks up the new image.
 	@existed=$$(kubectl -n $(NS) get deploy/hawkeye -o name 2>/dev/null); \
 	  kubectl apply -k $(OVERLAY) && \
 	  if [ -n "$$existed" ]; then kubectl -n $(NS) rollout restart deploy/hawkeye; fi
 	@# The first start pulls the Kafka image and forms the quorum: a few minutes.
 	kubectl -n $(NS) wait kafka/kafka --for=condition=Ready --timeout=600s
-	kubectl -n $(NS) rollout status deploy/hawkeye --timeout=180s
+	kubectl -n $(NS) rollout status deploy/hawkeye-pgaas-agent --timeout=120s
+	@# Hawkeye waits for the Secret hawkeye-db, which pgaas-agent writes once PGaas sends the credentials.
+	kubectl -n $(NS) rollout status deploy/hawkeye --timeout=300s || \
+	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/hawkeye-pgaas-agent"; exit 1; }
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:
@@ -91,6 +112,7 @@ port-forward:
 ## stay (deleteClaim: false): `kubectl -n infra-$(ENV) delete pvc -l strimzi.io/cluster=kafka` wipes its data.
 undeploy:
 	kubectl -n $(NS) delete -k deploy/base --ignore-not-found
+	kubectl -n $(NS) delete secret/hawkeye-pgaas-token secret/hawkeye-db --ignore-not-found
 
 clean:
 	rm -rf backend/target frontend/dist

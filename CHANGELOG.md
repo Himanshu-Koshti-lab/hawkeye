@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Sign-in, as in Red Skull.** Every screen and API call now needs a sign-in. Users are in PostgreSQL (`hk_user`,
+  bcrypt cost 12; Flyway migrations), with roles `ADMIN` (every change) and `VIEWER` (read-only: the server refuses
+  any non-GET `/api/**` call with `403`, and the UI shows every cluster read-only and hides *Add / Remove cluster*).
+  The password leaves the browser only RSA-OAEP encrypted with a single-use nonce; plain-text passwords are refused.
+  Lockout after 5 wrong passwords (15 min), 10 attempts per 5 min per address, CSRF on every write, 30 min idle
+  sessions, sign-in history (`hk_login_event`). Sidebar foot: user and role, failed attempts since the last sign-in,
+  **Settings** (sign-in details, recent activity, change password) and **Sign out**. Seed users `admin` / `viewer`
+  from `HAWKEYE_ADMIN_PASSWORD` / `HAWKEYE_VIEWER_PASSWORD` (random and logged once when blank). The `dev` profile,
+  `make up` and the kind dev overlay offer one-click sign-in. In kind the database comes from PGaas
+  (`hawkeye-dev-host-request-db`, pgaas-agent → Secret `hawkeye-db`; `make pgaas-token` once); `make backend` uses
+  the same database through `scripts/pgaas-db.sh`; `make up` gets its own Postgres.
+
 - **Development mode removed.** No more Test producers / Test consumers screens (Development group in the sidebar),
   no **+ producer**, **+ consumer**, **■ stop all** or per-client ▶ / ❚❚ / ✕ on Live flow, and no `/api/dev/*`
   endpoints. `HAWKEYE_DEV_PRODUCERS` / `HAWKEYE_DEV_CONSUMERS` are gone (also from `make backend`, docker compose

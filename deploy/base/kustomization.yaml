@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - hawkeye.yaml
   - kafka.yaml
+  - pgaas-agent.yaml

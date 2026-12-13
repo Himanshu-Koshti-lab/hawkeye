@@ -6,11 +6,16 @@ these in its own terminal, then open http://localhost:5174. The UI reloads as yo
 
 ```bash
 make kafka         # brokers on localhost:19092, :29092, :39092
-make backend       # Spring Boot on :8095
+make backend       # Spring Boot on :8095, dev profile, users in Hawkeye's PGaas database from kind
 make frontend      # Vite on http://localhost:5174 (proxies /api to :8095)
 ```
 
-Other targets: `make test` (backend tests, which start their own Kafka in Docker, plus the UI type check and lint),
+`make backend` reads the Secret `hawkeye-db` from kind and port-forwards PGaas's PostgreSQL to `localhost:15432`
+(`scripts/pgaas-db.sh`), so Hawkeye must have been deployed to kind once (`make deploy`). The local run and the kind
+Hawkeye then share the same users. The dev profile lists `admin` / `admin@dev` and `viewer` / `viewer@dev` on the
+login page: one click signs in.
+
+Other targets: `make test` (backend tests, which start their own Kafka and PostgreSQL in Docker, plus the UI type check and lint),
 `make build` (a single jar with the UI inside), `make image`, `make down`, `make kafka-reset` (deletes all Kafka data).
 
 Machine sizing for the development stack, and how it differs from production:

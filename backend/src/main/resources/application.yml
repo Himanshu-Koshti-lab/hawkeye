@@ -1,10 +1,24 @@
 server:
   port: ${PORT:8095}
   shutdown: graceful
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        same-site: lax
 
 spring:
   application:
     name: hawkeye
+  # PostgreSQL from PGaas. In Kubernetes, pgaas-agent writes SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD into the
+  # Secret hawkeye-db, which the Deployment reads with envFrom. Locally, scripts/pgaas-db.sh exports the same
+  # variables (`make backend` does that for you). Flyway creates the tables (db/migration) on start.
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    locations: classpath:db/migration
   mvc:
     async:
       # Live tails (SSE) set their own 30 min timeout; this only covers other async requests.
@@ -21,6 +35,27 @@ management:
         enabled: true
 
 hawkeye:
+  # Sign-in. Users live in the database with bcrypt password hashes. The users below are only SEEDS: each is created
+  # the first time Hawkeye starts with it; a blank password gets a random one, printed in the log once. After that
+  # the database wins: users change their own password, and these env vars are ignored for them.
+  # Roles: ADMIN (create, delete, produce, purge, change configs and offsets, add clusters), VIEWER (read-only).
+  security:
+    users:
+      - username: admin
+        password: ${HAWKEYE_ADMIN_PASSWORD:}
+        roles: ADMIN
+      - username: viewer
+        password: ${HAWKEYE_VIEWER_PASSWORD:}
+        roles: VIEWER
+    # Lockout: this many wrong passwords in a row lock the account for lock-minutes.
+    max-failed-attempts: ${HAWKEYE_MAX_FAILED_ATTEMPTS:5}
+    lock-minutes: ${HAWKEYE_LOCK_MINUTES:15}
+    # Rate limit: sign-in and password-change attempts per client address in a sliding window.
+    rate-limit-attempts: ${HAWKEYE_RATE_LIMIT_ATTEMPTS:10}
+    rate-limit-window-seconds: ${HAWKEYE_RATE_LIMIT_WINDOW_SECONDS:300}
+    min-password-length: 12
+    # Development only: list the seed accounts and passwords on the login page (see application-dev.yml).
+    dev-quick-login: ${HAWKEYE_SECURITY_DEV_QUICK_LOGIN:false}
   # Clusters added in the UI are saved here; set HAWKEYE_DATA_DIR= (empty) to keep them in memory only.
   data-dir: ${HAWKEYE_DATA_DIR:${user.home}/.hawkeye}
   # Live flow names each producer by the first of these record headers it finds on the producer's last write

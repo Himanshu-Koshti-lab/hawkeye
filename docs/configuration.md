@@ -33,4 +33,27 @@ hawkeye:
 
 Client properties are never sent to the browser.
 
+## Sign-in
+
+Users and their sign-in history are in PostgreSQL; Flyway creates the tables (`hk_user`, `hk_login_event`) at start.
+How the login works and what each role may do: [security.md](security.md).
+
+| Setting | Default | |
+| --- | --- | --- |
+| `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | none (required) | The database. In kind, pgaas-agent writes them to the Secret `hawkeye-db`; locally `make backend` gets them from it (`scripts/pgaas-db.sh`); `make up` uses the compose Postgres |
+| `HAWKEYE_ADMIN_PASSWORD` / `HAWKEYE_VIEWER_PASSWORD` | blank (random, printed in the log once) | **Seed** passwords for `admin` (ADMIN) and `viewer` (VIEWER), used only when the user doesn't exist yet. Plain or `{bcrypt}...` |
+| `HAWKEYE_MAX_FAILED_ATTEMPTS` / `HAWKEYE_LOCK_MINUTES` | `5` / `15` | Wrong passwords in a row that lock an account, and for how long |
+| `HAWKEYE_RATE_LIMIT_ATTEMPTS` / `HAWKEYE_RATE_LIMIT_WINDOW_SECONDS` | `10` / `300` | Sign-in and password-change attempts per client address in the window, then `429` |
+| `HAWKEYE_SECURITY_DEV_QUICK_LOGIN` | `false` (`true` in the `dev` profile and the kind dev overlay) | Lists the seed accounts with their passwords on the login page. Development only |
+
+Sessions time out after 30 minutes idle (`server.servlet.session.timeout`). More users, or other roles:
+
+```yaml
+hawkeye:
+  security:
+    users:
+      - {username: admin, password: '{bcrypt}$2a$12$...', roles: ADMIN}
+      - {username: alice, password: '${ALICE_PASSWORD}', roles: VIEWER}
+```
+
 For machine sizing, ports and the settings most people change first, see [initialsetup.md](initialsetup.md).
