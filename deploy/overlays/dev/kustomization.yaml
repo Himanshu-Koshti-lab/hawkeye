@@ -26,5 +26,7 @@ patches:
                 env:
                   - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-kafka-bootstrap:9092"}
                   - {name: KAFKA_CLUSTER_NAME, value: infra-dev}
-                  # Test producers (Producer → Test producers, Live flow): dev only, off in the base.
+                  # Test producers (Producer → Test producers, Live flow) and test consumers (Consumers screen):
+                  # dev only, off in the base.
                   - {name: HAWKEYE_DEV_PRODUCERS, value: "true"}
+                  - {name: HAWKEYE_DEV_CONSUMERS, value: "true"}
