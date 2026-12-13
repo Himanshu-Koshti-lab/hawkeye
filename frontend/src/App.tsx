@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Cluster } from './api'
+import { api, AUTH_EXPIRED, auth, type Cluster, type Me } from './api'
 import { readQuery, usePoll, writeQuery } from './hooks'
 import AddClusterDialog from './components/AddClusterDialog'
 import BrokersView from './components/BrokersView'
 import ClusterStrip from './components/ClusterStrip'
 import ConsumersView from './components/ConsumersView'
 import FlowView from './components/FlowView'
+import LoginPage from './components/LoginPage'
 import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
 import TopicWorkbench from './components/TopicWorkbench'
@@ -21,7 +22,8 @@ function initialView(): View {
   return VIEWS.find((x) => x === v) ?? OLD[v] ?? 'topics'
 }
 
-export default function App() {
+/** The console for a signed-in user. */
+function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const clusters = usePoll(api.clusters, [])
   const [clusterId, setClusterId] = useState(() => readQuery('c'))
   const [view, setView] = useState<View>(initialView)
@@ -33,6 +35,8 @@ export default function App() {
   const list = clusters.data ?? []
   const cluster = list.find((c) => c.id === clusterId) ?? list[0] ?? null
   const id = cluster?.id ?? ''
+  // Viewers see every cluster as read-only: the screens already disable writes there (the server refuses them too).
+  const shown = cluster && !me.admin ? { ...cluster, readOnly: true } : cluster
 
   const overview = usePoll(() => (id ? api.overview(id) : Promise.resolve(null)), [id], 10000)
 
@@ -57,9 +61,11 @@ export default function App() {
         current={id}
         health={overview.error ? 'bad' : o ? (o.offline > 0 ? 'bad' : o.underReplicated > 0 ? 'warn' : 'ok') : 'none'}
         onPick={pick}
-        onAdd={() => setAdding(true)}
+        onAdd={me.admin ? () => setAdding(true) : null}
         view={view}
         onView={setView}
+        me={me}
+        onSignOut={onSignOut}
       />
       <main className="workspace">
         {/* One top bar, as in Red Skull: where you are, how the cluster is doing, the actions. */}
@@ -70,7 +76,7 @@ export default function App() {
           </div>
           {cluster && <ClusterStrip cluster={cluster} o={o} error={overview.error && !o ? overview.error : null} />}
           <div className="spacer" />
-          {cluster?.source === 'user' && (
+          {cluster?.source === 'user' && me.admin && (
             <button className="icon" onClick={() => setRemoving(cluster)} title="Remove this cluster from Hawkeye (Kafka is not touched)">
               Remove cluster
             </button>
@@ -94,19 +100,23 @@ export default function App() {
             <p>Add one with its bootstrap servers, or start the local 3-broker cluster:</p>
             <pre className="code">docker compose up -d kafka-1 kafka-2 kafka-3</pre>
             <div>
-              <button className="primary" onClick={() => setAdding(true)}>
-                + Add cluster
-              </button>
+              {me.admin ? (
+                <button className="primary" onClick={() => setAdding(true)}>
+                  + Add cluster
+                </button>
+              ) : (
+                <span className="muted">Ask an ADMIN to add one.</span>
+              )}
             </div>
           </div>
         )}
 
-        {cluster && !unreachable && view === 'flow' && <FlowView key={id} cluster={cluster} overview={o} notify={notify} />}
-        {cluster && !unreachable && view === 'topics' && <TopicsView key={id} cluster={cluster} notify={notify} onChange={overview.refresh} />}
-        {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={cluster} overview={o} notify={notify} />}
-        {cluster && !unreachable && view === 'messages' && <TopicWorkbench key={id} cluster={cluster} />}
-        {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={cluster} />}
-        {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={cluster} notify={notify} />}
+        {cluster && !unreachable && view === 'flow' && <FlowView key={id} cluster={shown!} overview={o} notify={notify} />}
+        {cluster && !unreachable && view === 'topics' && <TopicsView key={id} cluster={shown!} notify={notify} onChange={overview.refresh} />}
+        {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={shown!} overview={o} notify={notify} />}
+        {cluster && !unreachable && view === 'messages' && <TopicWorkbench key={id} cluster={shown!} />}
+        {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={shown!} />}
+        {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={shown!} notify={notify} />}
       </main>
 
       {adding && (
@@ -139,4 +149,53 @@ export default function App() {
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   )
+}
+
+/** Shows the login page until /api/auth/me succeeds, and returns to it whenever the session expires. */
+export default function App() {
+  const [me, setMe] = useState<Me | null | undefined>(undefined) // undefined = still checking
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const loadMe = useCallback(async () => {
+    try {
+      setMe(await auth.me())
+    } catch (e) {
+      setMe(null)
+      setNotice(`Cannot reach the server: ${e instanceof Error ? e.message : e}`)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadMe()
+  }, [loadMe])
+
+  useEffect(() => {
+    const onExpired = () => {
+      setMe((cur) => {
+        if (cur) setNotice('Your session has expired. Please sign in again.')
+        return null
+      })
+    }
+    window.addEventListener(AUTH_EXPIRED, onExpired)
+    return () => window.removeEventListener(AUTH_EXPIRED, onExpired)
+  }, [])
+
+  const signOut = async () => {
+    await auth.logout().catch(() => undefined)
+    setNotice('You have been signed out.')
+    setMe(null)
+  }
+
+  if (me === undefined) return <div className="empty">Loading…</div>
+  if (me === null)
+    return (
+      <LoginPage
+        notice={notice}
+        onSignedIn={() => {
+          setNotice(null)
+          loadMe()
+        }}
+      />
+    )
+  return <Console key={me.username} me={me} onSignOut={signOut} />
 }

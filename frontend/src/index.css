@@ -17,6 +17,10 @@
   --faint: #5a5a66;
 
   --accent: #a855f7;
+  --login-glow-1: rgba(168, 85, 247, .22);
+  --login-glow-2: rgba(126, 34, 206, .12);
+  --login-grid: rgba(255, 255, 255, .025);
+  --login-card-bg: rgba(20, 20, 25, .88);
   --accent-strong: #9333ea;
   --accent-soft: rgba(168, 85, 247, .12);
   --accent-line: rgba(168, 85, 247, .45);
@@ -78,6 +82,10 @@
   --faint: #737783;
 
   --accent: #9333ea;
+  --login-glow-1: rgba(168, 85, 247, .12);
+  --login-glow-2: rgba(126, 34, 206, .06);
+  --login-grid: rgba(0, 0, 0, .03);
+  --login-card-bg: rgba(221, 224, 229, .94);
   --accent-strong: #7e22ce;
   --accent-soft: rgba(147, 51, 234, .09);
   --accent-line: rgba(147, 51, 234, .4);
@@ -589,3 +597,69 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .flow-btn.danger:hover rect, .flow-btn.danger:focus-visible rect { fill: rgba(251, 113, 133, .14); stroke: rgba(251, 113, 133, .6); }
 .flow-btn.danger:hover text { fill: var(--bad-fg); }
 .flow-btn:focus { outline: none; }
+
+
+/* Sign-in, settings and the session (ported from Red Skull). */
+.login-theme { position: absolute; top: 18px; right: 18px; width: 180px; z-index: 1; }
+.avatar {
+  flex: none; width: 32px; height: 32px; border-radius: 9px;
+  display: grid; place-items: center; font-weight: 700; font-size: 14px;
+  background: linear-gradient(135deg, #c084fc, #6b21a8); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+}
+.avatar.small { width: 24px; height: 24px; font-size: 11px; border-radius: 7px; }
+.avatar-btn { border: 0; cursor: pointer; padding: 0; }
+.avatar-btn:hover { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.sb-alert { font-size: 11.5px; color: var(--warn-fg); background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .25); border-radius: 7px; padding: 6px 8px; }
+.sb-user { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+.sb-user-main { min-width: 0; }
+.sb-user-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.sb-user-cap { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.sb-signout { width: 100%; color: var(--text2); }
+.sb-signout:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
+.small-table td, .small-table th { padding: 7px 12px; }
+.small-table th { position: static; }
+.login-screen {
+  height: 100%; display: grid; place-items: center; position: relative; overflow: hidden;
+  background:
+    radial-gradient(900px 500px at 50% -10%, var(--login-glow-1), transparent 70%),
+    radial-gradient(600px 400px at 100% 110%, var(--login-glow-2), transparent 70%),
+    var(--bg);
+}
+.login-screen::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(var(--login-grid) 1px, transparent 1px), linear-gradient(90deg, var(--login-grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+.login-card {
+  position: relative; width: 380px; padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 15px; overflow: visible;
+  background: var(--login-card-bg); backdrop-filter: blur(8px);
+  box-shadow: 0 30px 80px -20px var(--shadow-strong), 0 0 0 1px var(--hover-tint);
+}
+.login-card .banner { margin: 0; }
+.login-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.login-title { font-size: 21px; font-weight: 700; color: var(--heading); letter-spacing: -.2px; }
+.dev-login { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 15px; }
+.dev-login-head { display: flex; align-items: center; gap: 8px; }
+.dev-account { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 11px; background: var(--card2); }
+.dev-account:hover:not(:disabled) { border-color: var(--accent-line); }
+.dev-cred { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.dev-cred .tag { margin-left: 4px; }
+.dev-go { color: var(--muted); font-size: 16px; }
+.dev-account:hover .dev-go { color: var(--accent); }
+.sb-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sb-actions button { padding: 6px 8px; font-size: 12px; color: var(--text2); }
+.rules { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
+.modal.settings { width: 640px; max-height: calc(100vh - 48px); overflow: auto; }
+.settings-tabs { border-bottom: 1px solid var(--line); margin: -4px -22px 0; padding: 0 12px; }
+.settings-form { display: flex; flex-direction: column; gap: 13px; max-width: 400px; }
+.ld-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 20px; padding: 2px 0 14px; }
+.ld-item { display: flex; flex-direction: column; gap: 1px; font-size: 12px; min-width: 0; }
+.ld-item > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-k { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--faint); }
+.ld-history { border-top: 1px solid var(--line-soft); padding-top: 10px; min-width: 0; max-height: 240px; overflow: auto; }
+.ld-sub { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--faint); margin-bottom: 4px; }
+.ld-table td { padding: 3px 10px 3px 0; border-bottom: none; font-size: 11.5px; white-space: nowrap; }
+.ld-table .badge { font-size: 10.5px; padding: 0 7px; }
+button.sb-alert { text-align: left; cursor: pointer; }

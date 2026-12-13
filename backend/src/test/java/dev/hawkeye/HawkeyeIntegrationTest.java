@@ -2,7 +2,19 @@ package dev.hawkeye;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.CookieManager;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.spec.MGF1ParameterSpec;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
+
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -20,12 +32,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The HTTP API against a real single-broker Kafka (Docker): topics, produce, browse, search, groups, read-only.
+ * The HTTP API against a real single-broker Kafka and PostgreSQL (Docker): sign-in and roles, topics, produce,
+ * browse, search, groups, read-only. Calls are made as the seeded ADMIN unless a test signs in as someone else.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -35,8 +49,25 @@ class HawkeyeIntegrationTest {
 	@Container
 	static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.2.0");
 
+	@Container
+	static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+
+	static final String ADMIN_PASSWORD = "admin-test-password";
+	static final String VIEWER_PASSWORD = "viewer-test-password";
+
 	@DynamicPropertySource
 	static void kafka(DynamicPropertyRegistry r) {
+		r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+		r.add("spring.datasource.username", POSTGRES::getUsername);
+		r.add("spring.datasource.password", POSTGRES::getPassword);
+		r.add("hawkeye.security.users[0].username", () -> "admin");
+		r.add("hawkeye.security.users[0].password", () -> ADMIN_PASSWORD);
+		r.add("hawkeye.security.users[0].roles", () -> "ADMIN");
+		r.add("hawkeye.security.users[1].username", () -> "viewer");
+		r.add("hawkeye.security.users[1].password", () -> VIEWER_PASSWORD);
+		r.add("hawkeye.security.users[1].roles", () -> "VIEWER");
+		// JUnit makes a new instance (and a new sign-in) per test: keep the per-address limit out of the way.
+		r.add("hawkeye.security.rate-limit-attempts", () -> "1000");
 		r.add("hawkeye.data-dir", () -> "");
 		r.add("hawkeye.clusters[0].id", () -> "test");
 		r.add("hawkeye.clusters[0].name", () -> "test");
@@ -53,19 +84,98 @@ class HawkeyeIntegrationTest {
 	@Autowired
 	JsonMapper json;
 
-	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-
 	record Res(int status, JsonNode body) {
 	}
 
-	private Res call(String method, String path, String body) throws Exception {
-		var req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-			.timeout(Duration.ofSeconds(30))
-			.header("Content-Type", "application/json")
-			.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+	/** A browser: its own cookies (the session) and the CSRF token Spring Security wants on writes. */
+	final class Session {
+		final HttpClient http = HttpClient.newBuilder()
+			.cookieHandler(new CookieManager())
+			.connectTimeout(Duration.ofSeconds(5))
 			.build();
-		var res = http.send(req, HttpResponse.BodyHandlers.ofString());
-		return new Res(res.statusCode(), res.body().isEmpty() ? null : json.readTree(res.body()));
+		String csrfHeader;
+		String csrfToken;
+
+		Res call(String method, String path, String body) throws Exception {
+			return send(method, path, "application/json",
+					body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+		}
+
+		Res send(String method, String path, String contentType, HttpRequest.BodyPublisher body) throws Exception {
+			var req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+				.timeout(Duration.ofSeconds(30))
+				.header("Content-Type", contentType)
+				.method(method, body);
+			if (csrfToken != null) {
+				req.header(csrfHeader, csrfToken);
+			}
+			var res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+			return new Res(res.statusCode(), res.body().isEmpty() ? null : json.readTree(res.body()));
+		}
+
+		void csrf() throws Exception {
+			JsonNode t = call("GET", "/api/auth/csrf", null).body();
+			csrfHeader = t.get("headerName").asString();
+			csrfToken = t.get("token").asString();
+		}
+
+		/** The encrypted sign-in, as the browser does it: challenge, RSA-OAEP(nonce + "\n" + password), form post. */
+		int login(String username, String password) throws Exception {
+			csrf();
+			JsonNode ch = call("GET", "/api/auth/challenge", null).body();
+			var key = KeyFactory.getInstance("RSA")
+				.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(ch.get("publicKey").asString())));
+			Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
+			cipher.init(Cipher.ENCRYPT_MODE, key,
+					new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT));
+			String credential = Base64.getEncoder()
+				.encodeToString(cipher.doFinal((ch.get("nonce").asString() + "\n" + password).getBytes(StandardCharsets.UTF_8)));
+			String form = "username=" + URLEncoder.encode(username, StandardCharsets.UTF_8) + "&credential="
+					+ URLEncoder.encode(credential, StandardCharsets.UTF_8);
+			int status = send("POST", "/api/auth/login", "application/x-www-form-urlencoded",
+					HttpRequest.BodyPublishers.ofString(form)).status();
+			csrf(); // a new session id and token after signing in
+			return status;
+		}
+	}
+
+	private Session admin;
+
+	private Res call(String method, String path, String body) throws Exception {
+		if (admin == null) {
+			admin = new Session();
+			assertThat(admin.login("admin", ADMIN_PASSWORD)).isEqualTo(204);
+		}
+		return admin.call(method, path, body);
+	}
+
+	@Test
+	@Order(0)
+	void signInAndRoles() throws Exception {
+		Session anonymous = new Session();
+		assertThat(anonymous.call("GET", "/api/clusters", null).status()).isEqualTo(401);
+
+		Session wrong = new Session();
+		assertThat(wrong.login("viewer", "not-the-password")).isEqualTo(401);
+
+		Session viewer = new Session();
+		assertThat(viewer.login("viewer", VIEWER_PASSWORD)).isEqualTo(204);
+		Res me = viewer.call("GET", "/api/auth/me", null);
+		assertThat(me.body().get("username").asString()).isEqualTo("viewer");
+		assertThat(me.body().get("admin").asBoolean()).isFalse();
+		assertThat(viewer.call("GET", "/api/clusters", null).status()).isEqualTo(200);
+		// Viewers read; every change is ADMIN-only.
+		assertThat(viewer.call("POST", "/api/clusters/test/topics",
+				"{\"name\":\"viewer-topic\",\"partitions\":1,\"replicationFactor\":1}").status()).isEqualTo(403);
+
+		Res adminMe = call("GET", "/api/auth/me", null);
+		assertThat(adminMe.body().get("admin").asBoolean()).isTrue();
+
+		// A plain-text password is refused outright.
+		Session plain = new Session();
+		plain.csrf();
+		assertThat(plain.send("POST", "/api/auth/login", "application/x-www-form-urlencoded",
+				HttpRequest.BodyPublishers.ofString("username=admin&password=" + ADMIN_PASSWORD)).status()).isEqualTo(400);
 	}
 
 	@Test

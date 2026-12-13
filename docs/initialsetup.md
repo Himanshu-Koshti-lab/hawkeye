@@ -127,8 +127,9 @@ cd hawkeye
 make up            # = docker compose up -d --build --wait
 ```
 
-The first run builds the image (a few minutes: npm and Maven download their dependencies), then starts three brokers,
-waits until they are healthy, and starts Hawkeye. Open <http://localhost:8095>.
+The first run builds the image (a few minutes: npm and Maven download their dependencies), then starts three brokers
+and a PostgreSQL for the users, waits until they are healthy, and starts Hawkeye. Open <http://localhost:8095> and
+sign in with one click as `admin` or `viewer` (the compose file runs the `dev` profile).
 
 Stop with `make down`.
 
@@ -138,7 +139,7 @@ Three terminals:
 
 ```bash
 make kafka         # 1. brokers on localhost:19092, :29092, :39092 (waits until healthy)
-make backend       # 2. Spring Boot on :8095
+make backend       # 2. Spring Boot on :8095 (users in the PGaas database from kind: deploy once, mode D)
 make frontend      # 3. npm install + Vite on http://localhost:5174
 ```
 
@@ -153,6 +154,8 @@ make build                                   # UI + jar
 KAFKA_BOOTSTRAP_SERVERS=broker1:9092,broker2:9092 \
 KAFKA_CLUSTER_NAME=staging \
 KAFKA_READ_ONLY=true \
+SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/hawkeye SPRING_DATASOURCE_USERNAME=hawkeye \
+SPRING_DATASOURCE_PASSWORD=... HAWKEYE_ADMIN_PASSWORD=... HAWKEYE_VIEWER_PASSWORD=... \
 java -jar backend/target/hawkeye-*.jar
 ```
 
@@ -163,6 +166,8 @@ make image                                   # hawkeye:<version>
 docker run -d --name hawkeye -p 8095:8095 \
   -e KAFKA_BOOTSTRAP_SERVERS=broker1:9092,broker2:9092 \
   -e KAFKA_CLUSTER_NAME=staging -e KAFKA_READ_ONLY=true \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/hawkeye -e SPRING_DATASOURCE_USERNAME=hawkeye \
+  -e SPRING_DATASOURCE_PASSWORD=... -e HAWKEYE_ADMIN_PASSWORD=... -e HAWKEYE_VIEWER_PASSWORD=... \
   -v hawkeye-data:/data \
   --memory 768m \
   hawkeye:0.2.0
@@ -171,7 +176,9 @@ docker run -d --name hawkeye -p 8095:8095 \
 The brokers' **advertised** addresses must be reachable from wherever Hawkeye runs. `localhost` inside a container
 is the container itself: use the broker host names, or `host.docker.internal` for brokers on your machine.
 
-For SASL / TLS or several clusters, see [configuration.md](configuration.md).
+Hawkeye needs a PostgreSQL database for its users (an empty one: it creates its tables). With the seed passwords
+unset, random ones are printed in the log once. For SASL / TLS, several clusters or sign-in settings, see
+[configuration.md](configuration.md).
 
 ### D. In the kind cluster, with Kafka
 
@@ -184,10 +191,18 @@ sized like the compose brokers. Manifests are in `deploy/`:
 | `deploy/strimzi/` | Strimzi operator 1.3.1 in `strimzi-system`, once per cluster. It watches `infra-dev` (RoleBindings in `watched-namespaces.yaml`) |
 | `deploy/base/kafka.yaml` | `Kafka` + `KafkaNodePool`: Kafka 4.3.2, 3 replicas, 1Gi volume each, RF 3 / min ISR 2 |
 | `deploy/base/hawkeye.yaml` | Hawkeye: Deployment, Service, 64 MiB volume for clusters added in the UI |
+| `deploy/base/pgaas-agent.yaml` | pgaas-agent: gets `hawkeye-dev-host-request-db` from PGaas and writes the Secret `hawkeye-db` |
 | `deploy/overlays/dev/` | namespace `infra-dev` (shared namespace objects), Kafka open to dev namespaces only |
 
+Once: Hawkeye's database comes from [PGaas](https://github.com/Himanshu-Koshti-lab/PGaas) (registry entry
+`hawkeye/dev`). Ask a PGaas admin for the app token, then store it:
+
 ```bash
-make deploy        # Strimzi operator → image → kind load → kubectl apply -k → wait for Kafka and Hawkeye
+make pgaas-token   # paste the token (not echoed) → Secret hawkeye-pgaas-token
+```
+
+```bash
+make deploy        # Strimzi operator → image → kind load → kubectl apply -k → wait for Kafka, the database and Hawkeye
 make port-forward  # http://localhost:8195
 make status        # Kafka, its pods and volumes, Hawkeye
 ```
@@ -201,7 +216,8 @@ The first deploy pulls the operator and Kafka images and forms the quorum, which
   deploy keeps the topics. To wipe them: `kubectl -n infra-dev delete pvc -l strimzi.io/cluster=kafka`.
 - There are no topic or user operators: create topics in Hawkeye, or let apps create theirs on start-up.
 - The Docker brokers are still the cluster for local runs (`make kafka`, modes A to C). Kind no longer uses them.
-- There is no sign-in: in kind, Hawkeye is reachable only by port-forward and from pods of the same environment.
+- The dev overlay turns on the one-click sign-in (`admin` / `admin@dev`, `viewer` / `viewer@dev`). Seed passwords
+  for other environments go in the Secret `hawkeye-auth` ([security.md](security.md#production-checklist)).
 
 ## First-run check
 
@@ -271,8 +287,9 @@ For Hawkeye itself:
   are refused there.
 - **Mount `/data`** (or set `HAWKEYE_DATA_DIR`) so clusters added in the UI survive restarts.
 - **Probes**: `/actuator/health/liveness` and `/actuator/health/readiness`.
-- **There is no sign-in yet.** Keep Hawkeye behind your VPN or SSO proxy, or on a trusted network, until
-  authentication lands (first item on the roadmap).
+- **Sign-in**: a PostgreSQL database for the users, strong seed passwords (or `{bcrypt}` hashes) from a Secret,
+  HTTPS in front, and not the `dev` profile. Give people `VIEWER` unless they need to change things. The full list:
+  [security.md](security.md#production-checklist).
 - If you run your own brokers, start from Kafka's defaults (G1 GC, a heap of 4–6 GB, the default partition and
   thread counts), not from this compose file.
 
@@ -289,6 +306,7 @@ For Hawkeye itself:
 | Vite fails to start, or shows syntax errors in `node_modules` | Node older than 24. Upgrade, then delete `frontend/node_modules` and run `make frontend` again |
 | Port 8095 / 5174 already in use | Another Hawkeye is running, or set `PORT=…` (and start Vite with `API_TARGET=http://localhost:<port>`) |
 | Live flow is slow on an old laptop | Use **❚❚ motion** to pause the dots (the numbers keep updating), |
+| `Failed to configure a DataSource: 'url' attribute is not specified` | No database: set `SPRING_DATASOURCE_*`, or run `make deploy` once so `make backend` finds the Secret `hawkeye-db` |
+| `pgaas-db: no Secret hawkeye-db in the cluster yet` | `make deploy` hasn't finished: `kubectl -n infra-dev logs deploy/hawkeye-pgaas-agent` (token missing? registry entry?) |
 
-> **Security:** Hawkeye has no sign-in yet. Anyone who can reach port 8095 can create, purge and delete topics on
-> every writable cluster. Keep it on localhost or a trusted network, and mark shared clusters read-only.
+> **Security:** every screen needs a sign-in; only ADMINs can change a cluster. See [security.md](security.md).

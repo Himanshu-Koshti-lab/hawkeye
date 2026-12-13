@@ -26,3 +26,19 @@ patches:
                 env:
                   - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-kafka-bootstrap:9092"}
                   - {name: KAFKA_CLUSTER_NAME, value: infra-dev}
+                  # Development only: the login page lists the seeded users with their passwords.
+                  - {name: HAWKEYE_SECURITY_DEV_QUICK_LOGIN, value: "true"}
+  # pgaas-agent asks the PGaas of the same environment for the registry entry hawkeye/dev.
+  - target: {kind: Deployment, name: hawkeye-pgaas-agent}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: hawkeye-pgaas-agent}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agent
+                env:
+                  - {name: PGAAS_ENV, value: dev}
+                  - {name: PGAAS_URL, value: "http://pgaas.infra-dev.svc.cluster.local:8090"}

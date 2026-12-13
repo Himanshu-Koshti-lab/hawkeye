@@ -82,6 +82,20 @@ services:
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:9092,EXTERNAL://localhost:39092
     volumes: [kafka-3:/var/lib/kafka/data]
 
+  # Users and sign-in history for the Hawkeye below (in kind, the database comes from PGaas instead).
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hawkeye
+      POSTGRES_USER: hawkeye
+      POSTGRES_PASSWORD: hawkeye-local   # local Docker only, not reachable from outside (no port published)
+    volumes: [hawkeye-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hawkeye", "-d", "hawkeye"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   hawkeye:
     build: .
     image: hawkeye:local
@@ -89,6 +103,11 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       HAWKEYE_DATA_DIR: /data
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hawkeye
+      SPRING_DATASOURCE_USERNAME: hawkeye
+      SPRING_DATASOURCE_PASSWORD: hawkeye-local
+      # Local only: the login page lists admin / admin@dev and viewer / viewer@dev for one-click sign-in.
+      SPRING_PROFILES_ACTIVE: dev
     volumes: [hawkeye-data:/data]
     # The image sizes the heap from this limit (MaxRAMPercentage=60 → ~300 MiB).
     mem_limit: 512m
@@ -102,9 +121,11 @@ services:
       kafka-1: { condition: service_healthy }
       kafka-2: { condition: service_healthy }
       kafka-3: { condition: service_healthy }
+      postgres: { condition: service_healthy }
 
 volumes:
   kafka-1:
   kafka-2:
   kafka-3:
   hawkeye-data:
+  hawkeye-db:

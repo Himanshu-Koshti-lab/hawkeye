@@ -194,12 +194,32 @@ export interface ProducerSummary {
   partitions: ProducerPartition[]
 }
 
+/** Fired on any 401 so the app can drop back to the login screen. */
+export const AUTH_EXPIRED = 'hawkeye:auth-expired'
+
+export class AuthError extends Error {}
+
+/** The CSRF token Spring Security wants on writes; fetched fresh, since it changes at sign-in. */
+async function csrfHeader(): Promise<Record<string, string>> {
+  const csrf = (await fetch('/api/auth/csrf', { credentials: 'same-origin' }).then((r) => r.json())) as { headerName: string; token: string }
+  return { [csrf.headerName]: csrf.token }
+}
+
 async function request<T>(method: string, path: string, json?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
-    headers: json === undefined ? {} : { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    headers: {
+      ...(method === 'GET' ? {} : await csrfHeader()),
+      ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
     body: json === undefined ? undefined : JSON.stringify(json),
   })
+  if (res.status === 401) {
+    window.dispatchEvent(new Event(AUTH_EXPIRED))
+    throw new AuthError('Not signed in')
+  }
+  if (res.status === 403) throw new Error('Only an ADMIN can change the cluster: viewers are read-only.')
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`
     try {
@@ -211,6 +231,138 @@ async function request<T>(method: string, path: string, json?: unknown): Promise
     throw new Error(msg)
   }
   return (res.status === 204 ? null : await res.json()) as T
+}
+
+async function post(path: string, body?: URLSearchParams): Promise<Response> {
+  return fetch(path, { method: 'POST', credentials: 'same-origin', headers: await csrfHeader(), body })
+}
+
+export interface Me {
+  username: string
+  roles: string[]
+  admin: boolean
+  loginAt: string
+  ip: string | null
+  userAgent: string | null
+  previousLoginAt: string | null
+  previousLoginIp: string | null
+  failedAttemptsSincePrevious: number
+  lastFailedAt: string | null
+  sessionTimeoutSeconds: number
+  sessionLastAccessed: string
+  passwordChangedAt: string | null
+  policy: {
+    maxFailedAttempts: number
+    lockMinutes: number
+    minPasswordLength: number
+    rateLimitAttempts: number
+    rateLimitWindowSeconds: number
+  }
+}
+
+export type LoginOutcome =
+  | 'SUCCESS'
+  | 'BAD_PASSWORD'
+  | 'UNKNOWN_USER'
+  | 'LOCKED_OUT'
+  | 'LOCKED'
+  | 'RATE_LIMITED'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_CHANGE_FAILED'
+
+export interface LoginHistoryEntry {
+  at: string
+  outcome: LoginOutcome
+  ip: string | null
+  userAgent: string | null
+}
+
+export interface DevAccount {
+  username: string
+  roles: string[]
+  password: string
+}
+
+/**
+ * Fetches a fresh single-use nonce + the server's RSA public key from /api/auth/challenge and returns an
+ * encrypter for `nonce + "\n" + password` (RSA-OAEP, SHA-256). Passwords never leave the browser in plain text.
+ */
+async function challenge(): Promise<(password: string) => Promise<string>> {
+  if (!window.crypto?.subtle) {
+    throw new Error('Secure sign-in needs HTTPS (or localhost): the browser disables Web Crypto on plain HTTP.')
+  }
+  const res = await fetch('/api/auth/challenge', { credentials: 'same-origin' })
+  if (!res.ok) throw new Error(`Cannot start sign-in (${res.status})`)
+  const { publicKey, nonce } = (await res.json()) as { publicKey: string; nonce: string }
+  const key = await crypto.subtle.importKey(
+    'spki',
+    Uint8Array.from(atob(publicKey), (ch) => ch.charCodeAt(0)),
+    { name: 'RSA-OAEP', hash: 'SHA-256' },
+    false,
+    ['encrypt'],
+  )
+  return async (password: string) => {
+    const cipher = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(`${nonce}\n${password}`))
+    let bin = ''
+    for (const b of new Uint8Array(cipher)) bin += String.fromCharCode(b)
+    return btoa(bin)
+  }
+}
+
+/** Turns an auth error response into a readable message (rate limit, lockout, policy…). */
+async function authError(res: Response, fallback: string): Promise<Error> {
+  const body = await res.json().catch(() => null)
+  if (res.status === 429) {
+    const wait = res.headers.get('Retry-After')
+    return new Error(body?.message ?? `Too many attempts. Try again in ${wait ?? 'a few'} seconds.`)
+  }
+  return new Error(body?.message ?? `${fallback} (${res.status})`)
+}
+
+export const auth = {
+  /** Quick-login accounts, only offered when the server runs with the `dev` profile (404 otherwise). */
+  devAccounts: async (): Promise<DevAccount[]> => {
+    const res = await fetch('/api/auth/dev-accounts', { credentials: 'same-origin' }).catch(() => null)
+    return res?.ok ? res.json() : []
+  },
+  /** Returns null when not signed in (no event fired: this is the normal startup check). */
+  me: async (): Promise<Me | null> => {
+    const res = await fetch('/api/auth/me', { credentials: 'same-origin' })
+    if (res.status === 401) return null
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    return res.json()
+  },
+  login: async (username: string, password: string) => {
+    const encrypt = await challenge()
+    const credential = await encrypt(password)
+    const res = await post('/api/auth/login', new URLSearchParams({ username, credential }))
+    if (!res.ok) throw await authError(res, 'Sign-in failed')
+  },
+  /** Both passwords are encrypted with the same single-use nonce; the request holds only ciphertext. */
+  changePassword: async (current: string, next: string) => {
+    const encrypt = await challenge()
+    const body = new URLSearchParams({ current: await encrypt(current), next: await encrypt(next) })
+    const res = await post('/api/auth/password', body)
+    if (res.status === 401) {
+      const err = await authError(res, 'Password change failed')
+      window.dispatchEvent(new Event(AUTH_EXPIRED)) // locked out: the session is gone
+      throw err
+    }
+    if (!res.ok) throw await authError(res, 'Password change failed')
+  },
+  history: (limit = 15) => request<LoginHistoryEntry[]>('GET', `/api/auth/history?limit=${limit}`),
+  logout: () => post('/api/auth/logout'),
+}
+
+export function age(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 48) return `${h}h${m % 60 ? `${m % 60}m` : ''}`
+  return `${Math.floor(h / 24)}d`
 }
 
 const get = <T>(path: string) => request<T>('GET', path)

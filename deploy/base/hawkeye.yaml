@@ -53,9 +53,22 @@ spec:
           ports:
             - name: http
               containerPort: 8095
+          # SPRING_DATASOURCE_URL, _USERNAME and _PASSWORD for the users and sign-in history, written by pgaas-agent
+          # (pgaas-agent.yaml). The pod waits in CreateContainerConfigError until the Secret exists.
+          envFrom:
+            - secretRef: {name: hawkeye-db}
           env:
             - {name: KAFKA_BOOTSTRAP_SERVERS, value: KAFKA}   # set by the overlay
             - {name: KAFKA_CLUSTER_NAME, value: NAME}         # set by the overlay
+            # SEED passwords, used only when the user does not exist in the database yet (first start). After that
+            # users change their password in the UI and these are ignored. Create them with:
+            #   kubectl -n infra-dev create secret generic hawkeye-auth \
+            #     --from-literal=admin-password='...' --from-literal=viewer-password='...'
+            # Without the Secret, random passwords are generated and printed in the pod log once.
+            - name: HAWKEYE_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: hawkeye-auth, key: admin-password, optional: true}}
+            - name: HAWKEYE_VIEWER_PASSWORD
+              valueFrom: {secretKeyRef: {name: hawkeye-auth, key: viewer-password, optional: true}}
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: tmp, mountPath: /tmp}   # the root filesystem is read-only; Tomcat needs a temp dir
