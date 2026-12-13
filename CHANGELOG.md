@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Live flow: consumer speed for application groups.** Members of groups that aren't Hawkeye test consumers
+  (EDS, Falcon, ...) always showed `0/s`: their rate was stored per group, but the member rows read it per member.
+  It is now worked out per member from the partitions it owns, and averaged over the last 10 seconds of committed
+  offsets, so apps that commit in bursts no longer flicker to 0 between commits.
+
 ## 0.4.1 — 2026-12-13
 
 - **Top bar as in Red Skull**: the six cluster tiles become one compact strip next to the cluster name: health dot,
