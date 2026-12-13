@@ -36,7 +36,7 @@ Or run a released jar (Java 25+, against your own Kafka). Download it from
 [Releases](https://github.com/Himanshu-Koshti-lab/hawkeye/releases/latest), then:
 
 ```bash
-KAFKA_BOOTSTRAP_SERVERS=broker1:9092 java -jar hawkeye-0.3.1.jar
+KAFKA_BOOTSTRAP_SERVERS=broker1:9092 java -jar hawkeye-0.4.0.jar
 open http://localhost:8095
 ```
 
