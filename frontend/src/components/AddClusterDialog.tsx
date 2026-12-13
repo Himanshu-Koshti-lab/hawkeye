@@ -96,7 +96,7 @@ export default function AddClusterDialog({ onClose, onAdded }: { onClose: () => 
           <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
           <span>
             <b>Read-only</b>
-            <span className="hint-line">Browse only: no create, delete, produce, config changes or test consumers. Use it for shared clusters.</span>
+            <span className="hint-line">Browse only: no create, delete, produce or config changes. Use it for shared clusters.</span>
           </span>
         </label>
 

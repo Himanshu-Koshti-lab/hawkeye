@@ -589,9 +589,3 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .flow-btn.danger:hover rect, .flow-btn.danger:focus-visible rect { fill: rgba(251, 113, 133, .14); stroke: rgba(251, 113, 133, .6); }
 .flow-btn.danger:hover text { fill: var(--bad-fg); }
 .flow-btn:focus { outline: none; }
-.flow-status { fill: var(--idle); }
-.flow-status.running { fill: var(--ok); }
-.flow-status.starting { fill: var(--warn); }
-.flow-status.failed { fill: var(--bad); }
-.flow-row.member.stopped .flow-row-bg { stroke: var(--line); stroke-dasharray: 3 3; }
-.flow-row.member.stopped .flow-member, .flow-row.member.stopped .flow-role { fill: var(--faint); }

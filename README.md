@@ -16,7 +16,6 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 - **Messages**: browse by offset or time, search, live tail; produce single messages or batches from a topic.
 - **Producers**: every producer writing to the cluster, by producer id, with its partitions and rate.
 - **Consumers**: consumer groups with their consumers, assignments and lag; reset or delete inactive groups.
-- **Development**: test producers and consumers (dev only), steady traffic to watch rates, lag and rebalances.
 
 Every screen in detail, with screenshots: [docs/features.md](docs/features.md).
 

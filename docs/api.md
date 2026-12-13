@@ -25,16 +25,6 @@ GET    /api/clusters/{id}/topics/{topic}/producers     producers that wrote in t
 GET    /api/clusters/{id}/topics/{topic}/messages      ?mode=latest|earliest|offset|timestamp&partition=&offset=&timestamp=&limit=&q=
 POST   /api/clusters/{id}/topics/{topic}/messages      {key, value, partition, headers:[{key,value}], count}
 GET    /api/clusters/{id}/topics/{topic}/messages/stream   server-sent events: new messages
-GET    /api/dev/consumers                              {enabled, consumers: [stats]}
-POST   /api/dev/consumers                              {clusterId, topic, groupId, offsetReset, delayMs}
-POST   /api/dev/consumers/{id}/stop
-POST   /api/dev/consumers/{id}/start                   rejoin the group (same client id), from its committed offsets
-DELETE /api/dev/consumers/{id}
-GET    /api/dev/producers                              {enabled, maxRate, producers: [stats]}
-POST   /api/dev/producers                              {clusterId, topic, rate, key, value, partition}
-POST   /api/dev/producers/{id}/stop
-POST   /api/dev/producers/{id}/start                   same settings and client id; record numbers carry on
-DELETE /api/dev/producers/{id}
 GET    /api/clusters/{id}/producers                    producers the partition leaders know, by producer id, with their partitions
 GET    /api/clusters/{id}/groups                       each with its active consumers (client id, host, partitions)
 GET    /api/clusters/{id}/groups/{group}

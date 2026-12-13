@@ -5,8 +5,6 @@ import AddClusterDialog from './components/AddClusterDialog'
 import BrokersView from './components/BrokersView'
 import ClusterStrip from './components/ClusterStrip'
 import ConsumersView from './components/ConsumersView'
-import DevConsumersView from './components/DevConsumersView'
-import DevProducersView from './components/DevProducersView'
 import FlowView from './components/FlowView'
 import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
@@ -14,9 +12,9 @@ import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Toast, type Notify } from './components/ui'
 
-const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'consumers', 'dev-producers', 'dev-consumers']
-/** Links from before the Development group still open the right screen. */
-const OLD: Record<string, View> = { groups: 'consumers', produce: 'producers' }
+const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'consumers']
+/** Links to screens that moved or were removed still open something sensible. */
+const OLD: Record<string, View> = { groups: 'consumers', produce: 'producers', 'dev-producers': 'producers', 'dev-consumers': 'consumers' }
 
 function initialView(): View {
   const v = readQuery('v')
@@ -109,8 +107,6 @@ export default function App() {
         {cluster && !unreachable && view === 'messages' && <TopicWorkbench key={id} cluster={cluster} />}
         {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={cluster} />}
         {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={cluster} notify={notify} />}
-        {cluster && !unreachable && view === 'dev-producers' && <DevProducersView key={id} cluster={cluster} notify={notify} />}
-        {cluster && !unreachable && view === 'dev-consumers' && <DevConsumersView key={id} cluster={cluster} notify={notify} />}
       </main>
 
       {adding && (

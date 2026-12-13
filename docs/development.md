@@ -20,7 +20,7 @@ Machine sizing for the development stack, and how it differs from production:
 
 | Path | What |
 | --- | --- |
-| `backend/` | Spring Boot 4 app (Java 25): REST API, Kafka clients, test producers and consumers |
+| `backend/` | Spring Boot 4 app (Java 25): REST API, Kafka clients |
 | `frontend/` | React 19 + Vite UI; `npm run dev` on :5174, `npm run build` → `frontend/dist` |
 | `docker-compose.yml` | 3-node KRaft Kafka (`make kafka`) and Hawkeye (`make up`) |
 | `docs/` | These pages; `docs/screenshots/` is used by the README and PRs |

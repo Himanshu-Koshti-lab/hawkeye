@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Development mode removed.** No more Test producers / Test consumers screens (Development group in the sidebar),
+  no **+ producer**, **+ consumer**, **■ stop all** or per-client ▶ / ❚❚ / ✕ on Live flow, and no `/api/dev/*`
+  endpoints. `HAWKEYE_DEV_PRODUCERS` / `HAWKEYE_DEV_CONSUMERS` are gone (also from `make backend`, docker compose
+  and the kind overlay). Hawkeye shows the producers and consumers your apps run; old `?v=dev-producers` /
+  `?v=dev-consumers` links open Producers / Consumers.
 - **Live flow: real producers instead of "Other producers".** Each idempotent or transactional producer writing to
   the topic (the Kafka client default) is its own node with its write rate, from the record counts the partition
   leaders keep per producer id. It is named by its `transactional.id`, else by a record header (`producer`, `app`,

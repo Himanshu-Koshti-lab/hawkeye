@@ -2,7 +2,7 @@ import type { Cluster } from '../api'
 import { useEffect, useRef, useState } from 'react'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'flow' | 'messages' | 'topics' | 'brokers' | 'producers' | 'consumers' | 'dev-producers' | 'dev-consumers'
+export type View = 'flow' | 'messages' | 'topics' | 'brokers' | 'producers' | 'consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -22,7 +22,7 @@ interface NavItem {
   hint: string
 }
 
-/** Grouped by what a developer is doing: watching Kafka, running it, who writes to it, who reads it, test traffic. */
+/** Grouped by what a developer is doing: watching Kafka, running it, who writes to it, who reads it. */
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Overview',
@@ -46,13 +46,6 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Consumer',
     items: [{ id: 'consumers', label: 'Consumers', glyph: '⧉', hint: 'Consumer groups with their consumers and lag; reset or delete a group' }],
   },
-  {
-    label: 'Development',
-    items: [
-      { id: 'dev-producers', label: 'Test producers', glyph: '◁', hint: 'Start producers for development: a steady stream of records, with stats' },
-      { id: 'dev-consumers', label: 'Test consumers', glyph: '▷', hint: 'Start consumers for development, with stats' },
-    ],
-  },
 ]
 
 const KEY = 'hawkeye.sidebar'
@@ -72,7 +65,7 @@ function initials(name: string) {
 }
 
 /**
- * Left rail: brand, cluster switcher, views grouped as Overview / Kafka management / Producer / Consumer / Development, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
+ * Left rail: brand, cluster switcher, views grouped as Overview / Kafka management / Producer / Consumer, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
  * this browser. Collapsed, every item keeps its name as a tooltip.
  */
 export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView }: Props) {
