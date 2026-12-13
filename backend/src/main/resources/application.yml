@@ -23,17 +23,6 @@ management:
 hawkeye:
   # Clusters added in the UI are saved here; set HAWKEYE_DATA_DIR= (empty) to keep them in memory only.
   data-dir: ${HAWKEYE_DATA_DIR:${user.home}/.hawkeye}
-  # Test consumers that run inside Hawkeye (Consumers screen). They join real groups and commit offsets, so they are
-  # off unless asked for: `make backend` and docker compose (the local dev stack) switch them on.
-  dev-consumers:
-    enabled: ${HAWKEYE_DEV_CONSUMERS:false}
-    max: 20
-  # Test producers (Producer → Test producers, and Live flow): they write real records at a steady rate until stopped,
-  # so they are off unless asked for, like the test consumers.
-  dev-producers:
-    enabled: ${HAWKEYE_DEV_PRODUCERS:false}
-    max: 10
-    max-rate: 1000
   # Live flow names each producer by the first of these record headers it finds on the producer's last write
   # (brokers keep no client id). Have your producers set one, e.g. `producer: billing-service`.
   producer-name-headers: ${HAWKEYE_PRODUCER_NAME_HEADERS:producer,app,application,service,source,client-id,ers-producer}

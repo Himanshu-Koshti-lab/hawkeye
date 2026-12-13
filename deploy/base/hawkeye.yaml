@@ -27,7 +27,7 @@ metadata:
   name: hawkeye
   labels: {app.kubernetes.io/name: hawkeye, app.kubernetes.io/part-of: hawkeye}
 spec:
-  # One replica: the volume is ReadWriteOnce, and live tails and test consumers live in the pod's memory.
+  # One replica: the volume is ReadWriteOnce, and live tails live in the pod's memory.
   replicas: 1
   # Recreate, not RollingUpdate: the new pod cannot mount the volume while the old one still holds it.
   strategy: {type: Recreate}
