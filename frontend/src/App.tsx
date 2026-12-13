@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Cluster } from './api'
-import { bytes, count } from './format'
 import { readQuery, usePoll, writeQuery } from './hooks'
 import AddClusterDialog from './components/AddClusterDialog'
 import BrokersView from './components/BrokersView'
+import ClusterStrip from './components/ClusterStrip'
 import ConsumersView from './components/ConsumersView'
 import DevConsumersView from './components/DevConsumersView'
 import DevProducersView from './components/DevProducersView'
@@ -12,7 +12,7 @@ import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
 import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
-import { Confirm, Stat, Toast, type Notify } from './components/ui'
+import { Confirm, Toast, type Notify } from './components/ui'
 
 const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'consumers', 'dev-producers', 'dev-consumers']
 /** Links from before the Development group still open the right screen. */
@@ -64,20 +64,13 @@ export default function App() {
         onView={setView}
       />
       <main className="workspace">
+        {/* One top bar, as in Red Skull: where you are, how the cluster is doing, the actions. */}
         <header className="topbar">
           <div className="crumbs">
             <h1>{cluster?.name ?? 'No cluster'}</h1>
+            {cluster?.readOnly && <span className="tag warn">read-only</span>}
           </div>
-          {cluster && (
-            <>
-              {o && (
-                <span className="pill hide-narrow" title={`Kafka cluster id · bootstrap ${cluster.bootstrapServers}`}>
-                  <b>id</b> {o.clusterId}
-                </span>
-              )}
-              {cluster.readOnly && <span className="tag warn">read-only</span>}
-            </>
-          )}
+          {cluster && <ClusterStrip cluster={cluster} o={o} error={overview.error && !o ? overview.error : null} />}
           <div className="spacer" />
           {cluster?.source === 'user' && (
             <button className="icon" onClick={() => setRemoving(cluster)} title="Remove this cluster from Hawkeye (Kafka is not touched)">
@@ -90,17 +83,6 @@ export default function App() {
         </header>
 
         {clusters.error && <div className="banner bad">Cannot reach Hawkeye's server: {clusters.error}</div>}
-
-        {cluster && (
-          <section className="stats">
-            <Stat label="Brokers" value={o ? o.brokers.length : '—'} sub={o?.controllerId != null ? `controller ${o.controllerId}` : ' '} tone="accent" />
-            <Stat label="Topics" value={o ? count(o.topics) : '—'} sub={o ? `+ ${o.internalTopics} internal` : ' '} />
-            <Stat label="Partitions" value={o ? count(o.partitions) : '—'} sub=" " />
-            <Stat label="Under-replicated" value={o ? o.underReplicated : '—'} sub="ISR < replicas" tone={o && o.underReplicated > 0 ? 'bad' : o ? 'ok' : ''} />
-            <Stat label="Offline" value={o ? o.offline : '—'} sub="no leader" tone={o && o.offline > 0 ? 'bad' : o ? 'ok' : ''} />
-            <Stat label="Size on disk" value={o ? bytes(o.sizeBytes) : '—'} sub="all replicas" />
-          </section>
-        )}
 
         {unreachable && (
           <div className="banner bad">

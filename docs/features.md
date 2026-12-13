@@ -7,7 +7,7 @@ consumers). Setup is in [initialsetup.md](initialsetup.md), settings in [configu
 | Area | What you can do |
 | --- | --- |
 | **Clusters** | Several clusters side by side. Some come from configuration, and you can add more in the UI by bootstrap servers (Hawkeye checks that the cluster answers first). Clusters added in the UI are saved in `clusters.json`. A cluster can be **read-only**: you can browse it, but writes are refused. |
-| **Cluster tiles** | Above every screen: brokers and the active KRaft controller, topics, partitions, under-replicated and offline partitions, and size on disk. Each fact is shown once: the sidebar has no counts, and the top bar shows the cluster name and id (bootstrap servers on hover and in the cluster switcher). |
+| **Top bar** | One row above every screen, as in Red Skull: the cluster name (and a read-only tag), then a compact strip: a health dot with KRaft and the active controller (cluster id, bootstrap servers and read-only on hover), brokers (their addresses on hover), topics (+ internal), partitions with a health bar (in sync / under-replicated / offline, named when not 0) and size on disk. Each fact is shown once: the sidebar has no counts. |
 | **Live flow** | One topic drawn as producers → brokers (each partition's leader and followers) → consumer groups and their members, with dots moving as records are written, replicated and read, driven by offsets polled every second. **+ producer** (2, 10 or 50 records/s) and **+ consumer** start test clients from here, and every test producer and consumer on the diagram has its own ▶ start, ❚❚ stop and ✕ delete buttons. Each partition row shows the records it holds now (count and bar; the offset range on hover). Each broker's **⌫** cleans it: deletes the records of the partitions it leads, and with them the follower copies on other brokers, after a confirm that names the partitions and the record count; the topic and its offsets stay. Writes no test producer reported show as *Other producers*. Wheel or `+`/`-` to zoom, drag to pan, `0` or double-click to fit. |
 | **Brokers** | Each broker with its address, rack, leader partitions, replicas and disk use. You can view all of a broker's configs and edit the **dynamic** ones (applied at once, no restart); static ones are shown as read-only. |
 | **Topics** | List, search and show internal topics. Create a topic with partitions, replication factor, retention, cleanup policy and any other configs. Add partitions, purge every message (the topic stays) or delete the topic; destructive actions ask you to type the name. |
@@ -27,7 +27,8 @@ consumers). Setup is in [initialsetup.md](initialsetup.md), settings in [configu
 | | |
 | --- | --- |
 | ![Producers: every producer id, one open](screenshots/16-producers.png) | ![Consumers: groups with their consumers](screenshots/17-consumers.png) |
-| ![Sidebar: Overview to Development, Browse messages](screenshots/18-sidebar-overview.png) | |
+| ![Sidebar: Overview to Development, Browse messages](screenshots/18-sidebar-overview.png) | ![Top bar, dark](screenshots/19-topbar.png) |
+| ![Top bar, light](screenshots/20-topbar-light.png) | |
 
 | | |
 | --- | --- |

@@ -112,16 +112,6 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
   )
 }
 
-export function Stat({ label, value, sub, tone = '' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string }) {
-  return (
-    <div className={`stat ${tone}`}>
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-      {sub !== undefined && <span className="stat-sub">{sub}</span>}
-    </div>
-  )
-}
-
 /** Wraps each case-insensitive match of `q` in <mark>. */
 export function Highlight({ text, q }: { text: string; q: string }) {
   if (!q) return <>{text}</>

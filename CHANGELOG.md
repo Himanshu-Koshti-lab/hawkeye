@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Top bar as in Red Skull**: the six cluster tiles become one compact strip next to the cluster name: health dot,
+  KRaft and controller, brokers, topics (+ internal), partitions with an in-sync / under-replicated / offline health
+  bar, and size on disk; details (cluster id, bootstrap servers, broker addresses) on hover. The screens get the
+  height back.
+
 ## 0.4.0 — 2026-12-13
 
 - **kind dev overlay** runs the test producers and consumers (`HAWKEYE_DEV_PRODUCERS` / `HAWKEYE_DEV_CONSUMERS`
