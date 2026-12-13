@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **kind: one-click sign-in survives restarts.** The dev overlay sets the seed passwords to `admin@dev` /
+  `viewer@dev`, as the docs said. Left blank, every start picked new random ones that no longer matched the stored
+  hashes, so the quick-login list was empty after the first restart.
+
+- **Signing in no longer signs you out of Red Skull (and the other apps on localhost).** The session cookie is now
+  `HAWKEYE_SESSION` instead of `JSESSIONID`. Browsers scope cookies by host, not port, so every Spring app reached on
+  `localhost:<port>` shared one `JSESSIONID` and each sign-in replaced the other app's session. Existing sessions end
+  once with this upgrade.
+
 ## 0.5.0 — 2026-12-13
 
 - **Sign-in, as in Red Skull.** Every screen and API call now needs a sign-in. Users are in PostgreSQL (`hk_user`,

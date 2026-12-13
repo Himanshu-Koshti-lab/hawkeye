@@ -28,6 +28,10 @@ patches:
                   - {name: KAFKA_CLUSTER_NAME, value: infra-dev}
                   # Development only: the login page lists the seeded users with their passwords.
                   - {name: HAWKEYE_SECURITY_DEV_QUICK_LOGIN, value: "true"}
+                  # Fixed dev seed passwords (as in application-dev.yml). Blank, a new random one is generated at every
+                  # start, which no longer matches the stored hash, so the quick-login list goes empty after a restart.
+                  - {name: HAWKEYE_ADMIN_PASSWORD, value: admin@dev, valueFrom: null}
+                  - {name: HAWKEYE_VIEWER_PASSWORD, value: viewer@dev, valueFrom: null}
   # pgaas-agent asks the PGaas of the same environment for the registry entry hawkeye/dev.
   - target: {kind: Deployment, name: hawkeye-pgaas-agent}
     patch: |-

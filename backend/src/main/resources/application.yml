@@ -5,6 +5,9 @@ server:
     session:
       timeout: 30m
       cookie:
+        # Own name, not JSESSIONID: browsers scope cookies by host, not port, so apps on localhost:<port>
+        # (Red Skull, PGaas, ...) would overwrite each other's session and sign each other out.
+        name: HAWKEYE_SESSION
         same-site: lax
 
 spring:
