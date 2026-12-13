@@ -169,6 +169,20 @@ export interface ProducerPartition {
   txnStartOffset: number | null
 }
 
+/**
+ * A producer writing to one topic (Live flow), by producer id. name: from its transactional id or a record header
+ * (nameSource "transactional-id" / "header:<key>"); null when nothing says who it is.
+ */
+export interface TopicProducer {
+  producerId: number
+  epoch: number
+  transactional: boolean
+  name: string | null
+  nameSource: string | null
+  lastTimestamp: number
+  partitions: { partition: number; records: number; lastTimestamp: number }[]
+}
+
 export interface ProducerSummary {
   producerId: number
   epoch: number
@@ -309,6 +323,7 @@ export const api = {
   setTopicConfig: (id: string, topic: string, name: string, value: string | null) =>
     request<void>('PUT', `${t(id, topic)}/configs`, { name, value }),
   topicConsumers: (id: string, topic: string) => get<GroupLag[]>(`${t(id, topic)}/consumers`),
+  topicProducers: (id: string, topic: string) => get<TopicProducer[]>(`${t(id, topic)}/producers`),
 
   browse: (id: string, topic: string, q: BrowseQuery) => {
     const p = new URLSearchParams({ mode: q.mode, limit: String(q.limit) })

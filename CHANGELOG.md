@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Live flow: real producers instead of "Other producers".** Each idempotent or transactional producer writing to
+  the topic (the Kafka client default) is its own node with its write rate, from the record counts the partition
+  leaders keep per producer id. It is named by its `transactional.id`, else by a record header (`producer`, `app`,
+  `service`, `source`, ...; `HAWKEYE_PRODUCER_NAME_HEADERS`), else shown as *producer &lt;id&gt;*. *Other producers*
+  now appears only for writes nobody claims (idempotence off). New endpoint
+  `GET /api/clusters/{id}/topics/{topic}/producers`.
+
 - **Live flow: consumer speed for application groups.** Members of groups that aren't Hawkeye test consumers
   (EDS, Falcon, ...) always showed `0/s`: their rate was stored per group, but the member rows read it per member.
   It is now worked out per member from the partitions it owns, and averaged over the last 10 seconds of committed
