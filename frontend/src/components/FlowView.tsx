@@ -18,6 +18,8 @@ import { Confirm, type Notify } from './ui'
  */
 
 const POLL_MS = 1000
+/** Consumer rates (from committed offsets) average over this long. */
+const RATE_WINDOW_MS = 10_000
 const W = 1180
 const PROD_X = 24
 const PROD_W = 210
@@ -398,6 +400,8 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
   const prevSent = useRef<{ topic: string; sent: Map<string, number> } | null>(null)
   const prevLatest = useRef<{ at: number; topic: string; latest: Map<number, number> } | null>(null)
   const prevCommitted = useRef<{ at: number; topic: string; committed: Map<string, number> } | null>(null)
+  /** Committed offsets of the last RATE_WINDOW_MS, oldest first: apps commit in bursts, so rates average over it. */
+  const committedHistory = useRef<{ at: number; topic: string; committed: Map<string, number> }[]>([])
   const prevDev = useRef<{ at: number; topic: string; consumed: Map<string, number> } | null>(null)
   const consumeRate = useRef(new Map<string, number>())
 
@@ -544,19 +548,25 @@ export default function FlowView({ cluster, overview, notify }: { cluster: Clust
     const prev = prevCommitted.current
     prevCommitted.current = { at: now, topic: name, committed }
     if (!prev || prev.topic !== name) return
-    const dt = Math.max(0.25, (now - prev.at) / 1000)
     const devGroups = new Set(dev.map((c) => c.groupId))
+    // Rates from the oldest sample still in the window, so a group that commits every few seconds reads steadily.
+    const hist = committedHistory.current.filter((h) => h.topic === name && now - h.at <= RATE_WINDOW_MS)
+    hist.push({ at: now, topic: name, committed })
+    committedHistory.current = hist
+    const base = hist[0]
+    const span = Math.max(0.25, (now - base.at) / 1000)
     for (const grp of g) {
       if (devGroups.has(grp.groupId)) continue
-      let total = 0
+      for (const k of [...consumeRate.current.keys()]) if (k.startsWith(`${grp.groupId}|`)) consumeRate.current.delete(k)
       for (const p of grp.partitions) {
         const k = K(grp.groupId, p.partition)
         const delta = p.committed - (prev.committed.get(k) ?? p.committed)
-        if (delta <= 0) continue
-        total += delta
-        readDots(grp.groupId, p.member, p.partition, delta)
+        if (delta > 0) readDots(grp.groupId, p.member, p.partition, delta)
+        // Per member (the partition's owner), the key the member rows read; the group's rate is their sum.
+        const moved = Math.max(0, p.committed - (base.committed.get(k) ?? p.committed))
+        const rk = `${grp.groupId}|${p.member ?? ''}`
+        consumeRate.current.set(rk, (consumeRate.current.get(rk) ?? 0) + moved / span)
       }
-      consumeRate.current.set(`${grp.groupId}|`, total / dt)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups.data, name])
