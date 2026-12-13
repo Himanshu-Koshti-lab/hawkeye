@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 — 2026-12-13
 
 - **Top bar as in Red Skull**: the six cluster tiles become one compact strip next to the cluster name: health dot,
   KRaft and controller, brokers, topics (+ internal), partitions with an in-sync / under-replicated / offline health
