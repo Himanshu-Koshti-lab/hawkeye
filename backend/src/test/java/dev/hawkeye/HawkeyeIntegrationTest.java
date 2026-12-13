@@ -225,6 +225,17 @@ class HawkeyeIntegrationTest {
 		assertThat(me.get("partitions").size()).isEqualTo(2);
 		assertThat(me.get("last").get("value").asString()).startsWith("v");
 
+		// The groups list carries each group's consumers.
+		JsonNode listed = null;
+		for (JsonNode g : call("GET", "/api/clusters/test/groups", null).body()) {
+			if (g.get("groupId").asString().equals("dev-group")) {
+				listed = g;
+			}
+		}
+		assertThat(listed.get("consumers").size()).isEqualTo(1);
+		assertThat(listed.get("consumers").get(0).get("clientId").asString()).isEqualTo(me.get("clientId").asString());
+		assertThat(listed.get("consumers").get(0).get("partitions").size()).isEqualTo(2);
+
 		assertThat(call("POST", "/api/dev/consumers/" + id + "/stop", null).status()).isEqualTo(204);
 		for (int i = 0; i < 20; i++) {
 			if (call("GET", "/api/clusters/test/groups/dev-group", null).body().get("lag").isNumber()) {
@@ -258,6 +269,18 @@ class HawkeyeIntegrationTest {
 		assertThat(me.get("errors").asLong()).isZero();
 		assertThat(me.get("last").get("key").asString()).startsWith("order-");
 		assertThat(me.get("partitions").size()).isGreaterThan(1); // keyed records spread over the partitions
+
+		// The brokers know it too (idempotent by default): one producer id on dev-out, its records counted.
+		JsonNode seen = null;
+		for (JsonNode p : call("GET", "/api/clusters/test/producers", null).body()) {
+			if (p.get("topics").toString().contains("\"dev-out\"")) {
+				seen = p;
+			}
+		}
+		assertThat(seen).isNotNull();
+		assertThat(seen.get("producerId").asLong()).isNotNegative();
+		assertThat(seen.get("records").asLong()).isGreaterThanOrEqualTo(40);
+		assertThat(seen.get("partitions").size()).isGreaterThan(1);
 
 		assertThat(call("POST", "/api/dev/producers/" + id + "/stop", null).status()).isEqualTo(204);
 		me = waitFor("/api/dev/producers", "producers", id, p -> p.get("status").asString().equals("STOPPED"));

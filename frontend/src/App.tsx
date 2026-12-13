@@ -5,20 +5,28 @@ import { readQuery, usePoll, writeQuery } from './hooks'
 import AddClusterDialog from './components/AddClusterDialog'
 import BrokersView from './components/BrokersView'
 import ConsumersView from './components/ConsumersView'
+import DevConsumersView from './components/DevConsumersView'
+import DevProducersView from './components/DevProducersView'
 import FlowView from './components/FlowView'
-import GroupsView from './components/GroupsView'
 import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
 import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Stat, Toast, type Notify } from './components/ui'
 
-const VIEWS: View[] = ['flow', 'topics', 'brokers', 'produce', 'producers', 'messages', 'groups', 'consumers']
+const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'consumers', 'dev-producers', 'dev-consumers']
+/** Links from before the Development group still open the right screen. */
+const OLD: Record<string, View> = { groups: 'consumers', produce: 'producers' }
+
+function initialView(): View {
+  const v = readQuery('v')
+  return VIEWS.find((x) => x === v) ?? OLD[v] ?? 'topics'
+}
 
 export default function App() {
   const clusters = usePoll(api.clusters, [])
   const [clusterId, setClusterId] = useState(() => readQuery('c'))
-  const [view, setView] = useState<View>(() => (VIEWS.find((v) => v === readQuery('v')) ?? 'topics'))
+  const [view, setView] = useState<View>(initialView)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Cluster | null>(null)
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' } | null>(null)
@@ -54,22 +62,16 @@ export default function App() {
         onAdd={() => setAdding(true)}
         view={view}
         onView={setView}
-        counts={{ topics: o?.topics, brokers: o?.brokers.length }}
       />
       <main className="workspace">
         <header className="topbar">
           <div className="crumbs">
-            <span className="crumb-root">Hawkeye</span>
-            <span className="crumb-sep">/</span>
             <h1>{cluster?.name ?? 'No cluster'}</h1>
           </div>
           {cluster && (
             <>
-              <span className="pill" title="Bootstrap servers">
-                <b>bootstrap</b> {cluster.bootstrapServers}
-              </span>
               {o && (
-                <span className="pill hide-narrow" title="Kafka cluster id">
+                <span className="pill hide-narrow" title={`Kafka cluster id · bootstrap ${cluster.bootstrapServers}`}>
                   <b>id</b> {o.clusterId}
                 </span>
               )}
@@ -122,10 +124,11 @@ export default function App() {
         {cluster && !unreachable && view === 'flow' && <FlowView key={id} cluster={cluster} overview={o} notify={notify} />}
         {cluster && !unreachable && view === 'topics' && <TopicsView key={id} cluster={cluster} notify={notify} onChange={overview.refresh} />}
         {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={cluster} overview={o} notify={notify} />}
-        {cluster && !unreachable && (view === 'produce' || view === 'messages') && <TopicWorkbench key={id + view} cluster={cluster} mode={view} notify={notify} />}
-        {cluster && !unreachable && view === 'groups' && <GroupsView key={id} cluster={cluster} notify={notify} />}
-        {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={cluster} notify={notify} />}
+        {cluster && !unreachable && view === 'messages' && <TopicWorkbench key={id} cluster={cluster} />}
+        {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={cluster} />}
         {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={cluster} notify={notify} />}
+        {cluster && !unreachable && view === 'dev-producers' && <DevProducersView key={id} cluster={cluster} notify={notify} />}
+        {cluster && !unreachable && view === 'dev-consumers' && <DevConsumersView key={id} cluster={cluster} notify={notify} />}
       </main>
 
       {adding && (

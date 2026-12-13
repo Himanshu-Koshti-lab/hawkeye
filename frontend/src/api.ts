@@ -121,6 +121,13 @@ export interface PartitionLag {
   member: string | null
 }
 
+export interface GroupMember {
+  memberId: string
+  clientId: string
+  host: string
+  partitions: string[]
+}
+
 export interface GroupSummary {
   groupId: string
   state: string
@@ -128,6 +135,8 @@ export interface GroupSummary {
   members: number
   topics: string[]
   lag: number
+  /** The active members, listed under the group. */
+  consumers: GroupMember[]
 }
 
 export interface GroupDetail {
@@ -136,7 +145,7 @@ export interface GroupDetail {
   type: string
   assignor: string
   coordinator: number | null
-  members: { memberId: string; clientId: string; host: string; partitions: string[] }[]
+  members: GroupMember[]
   partitions: PartitionLag[]
   lag: number
 }
@@ -147,6 +156,28 @@ export interface GroupLag {
   members: number
   lag: number
   partitions: PartitionLag[]
+}
+
+/** A producer the partition leaders know (idempotent or transactional), by producer id: brokers keep no client id. */
+export interface ProducerPartition {
+  topic: string
+  partition: number
+  lastSequence: number
+  /** last sequence + 1: records this producer epoch sent to the partition */
+  records: number
+  lastTimestamp: number
+  txnStartOffset: number | null
+}
+
+export interface ProducerSummary {
+  producerId: number
+  epoch: number
+  transactional: boolean
+  openTransaction: boolean
+  topics: string[]
+  records: number
+  lastTimestamp: number
+  partitions: ProducerPartition[]
 }
 
 export type DevStatus = 'STARTING' | 'RUNNING' | 'STOPPED' | 'FAILED'
@@ -305,6 +336,7 @@ export const api = {
   restartDevProducer: (id: string) => request<DevProducer>('POST', `/api/dev/producers/${e(id)}/start`),
   removeDevProducer: (id: string) => request<void>('DELETE', `/api/dev/producers/${e(id)}`),
 
+  producers: (id: string) => get<ProducerSummary[]>(`${c(id)}/producers`),
   groups: (id: string) => get<GroupSummary[]>(`${c(id)}/groups`),
   group: (id: string, group: string) => get<GroupDetail>(`${c(id)}/groups/${e(group)}`),
   resetGroup: (id: string, group: string, topic: string, to: 'earliest' | 'latest') =>

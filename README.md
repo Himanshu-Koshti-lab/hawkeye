@@ -13,9 +13,10 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 - **Live flow**: one topic drawn as producers → brokers → consumer groups, animated from real offsets, with test
   producers and consumers you can start and stop, and a per-broker clean.
 - **Topics**: create, add partitions, edit configs, purge, delete.
-- **Messages**: browse by offset or time, search, live tail, and produce single messages or batches.
-- **Consumer groups**: members, assignments and lag; reset or delete inactive groups.
-- **Test producers and consumers** (dev only): steady traffic to watch rates, lag and rebalances.
+- **Messages**: browse by offset or time, search, live tail; produce single messages or batches from a topic.
+- **Producers**: every producer writing to the cluster, by producer id, with its partitions and rate.
+- **Consumers**: consumer groups with their consumers, assignments and lag; reset or delete inactive groups.
+- **Development**: test producers and consumers (dev only), steady traffic to watch rates, lag and rebalances.
 
 Every screen in detail, with screenshots: [docs/features.md](docs/features.md).
 

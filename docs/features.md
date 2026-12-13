@@ -1,25 +1,33 @@
 # Features
 
-What each screen does. Setup is in [initialsetup.md](initialsetup.md), settings in [configuration.md](configuration.md).
+What each screen does, in the sidebar's order: **Overview** (Live flow, Browse messages), **Kafka management**
+(Topics, Brokers), **Producer** (Producers), **Consumer** (Consumers) and **Development** (Test producers, Test
+consumers). Setup is in [initialsetup.md](initialsetup.md), settings in [configuration.md](configuration.md).
 
 | Area | What you can do |
 | --- | --- |
 | **Clusters** | Several clusters side by side. Some come from configuration, and you can add more in the UI by bootstrap servers (Hawkeye checks that the cluster answers first). Clusters added in the UI are saved in `clusters.json`. A cluster can be **read-only**: you can browse it, but writes are refused. |
-| **Overview** | Brokers, the active KRaft controller, topics, partitions, under-replicated and offline partitions, and size on disk. |
+| **Cluster tiles** | Above every screen: brokers and the active KRaft controller, topics, partitions, under-replicated and offline partitions, and size on disk. Each fact is shown once: the sidebar has no counts, and the top bar shows the cluster name and id (bootstrap servers on hover and in the cluster switcher). |
 | **Live flow** | One topic drawn as producers → brokers (each partition's leader and followers) → consumer groups and their members, with dots moving as records are written, replicated and read, driven by offsets polled every second. **+ producer** (2, 10 or 50 records/s) and **+ consumer** start test clients from here, and every test producer and consumer on the diagram has its own ▶ start, ❚❚ stop and ✕ delete buttons. Each partition row shows the records it holds now (count and bar; the offset range on hover). Each broker's **⌫** cleans it: deletes the records of the partitions it leads, and with them the follower copies on other brokers, after a confirm that names the partitions and the record count; the topic and its offsets stay. Writes no test producer reported show as *Other producers*. Wheel or `+`/`-` to zoom, drag to pan, `0` or double-click to fit. |
 | **Brokers** | Each broker with its address, rack, leader partitions, replicas and disk use. You can view all of a broker's configs and edit the **dynamic** ones (applied at once, no restart); static ones are shown as read-only. |
 | **Topics** | List, search and show internal topics. Create a topic with partitions, replication factor, retention, cleanup policy and any other configs. Add partitions, purge every message (the topic stays) or delete the topic; destructive actions ask you to type the name. |
-| **Messages** | Read the newest or oldest messages, from an offset or from a time, per partition or all. Search key, value and headers. JSON values are pretty-printed and colour-coded, and binary data is shown as base64. **Live** mode streams new messages as they arrive (server-sent events). |
-| **Produce** | Send a key, value, headers and partition (or let the key choose). Count > 1 sends a batch, and `{{n}}` becomes 1, 2, … for test data. |
+| **Browse messages** | Read the newest or oldest messages, from an offset or from a time, per partition or all. Search key, value and headers. JSON values are pretty-printed and colour-coded, and binary data is shown as base64. **Live** mode streams new messages as they arrive (server-sent events). |
+| **Produce** (topic panel) | A topic's **Produce** tab sends a key, value, headers and partition (or lets the key choose). Count > 1 sends a batch, and `{{n}}` becomes 1, 2, … for test data. |
 | **Partitions** | Leader, replicas (out-of-sync ones marked), ISR, earliest and latest offsets per partition. |
 | **Topic configs** | Every config with its source; edit or reset the overrides. |
-| **Producers** (dev) | Start test producers on a topic: records per second (up to 1,000), a key and value template (`{{n}}`, `{{ts}}`, `{{uuid}}`), a fixed partition or by key, and several instances at once. Each one shows, live: records acknowledged, rate against target with a 60-second chart, acknowledgement latency (`acks=all`), errors, records in flight, per-partition counts and the last record. Stop, start again (same client id; numbering carries on) and delete. Off unless `HAWKEYE_DEV_PRODUCERS=true` (`make backend` and docker compose set it). |
-| **Consumers** (dev) | Start test consumers in a group on a topic, from the earliest or latest offset, optionally slowed down per message. Each one shows what it reads, live: messages consumed, messages/second with a 60-second chart, lag, data read, latency from produce to read, rebalances, its partitions and the last message. Add instances to a group to watch partitions being shared out; stop and remove them. Off unless `HAWKEYE_DEV_CONSUMERS=true` (`make backend` and docker compose set it). |
-| **Consumer groups** | State, members, assigned partitions and lag per partition. Reset an inactive group to the earliest or latest offset, or delete it. Each topic also has a **Consumers** tab listing the groups that read it. |
+| **Producers** | Every producer writing to the cluster, as the partition leaders know them: producer id, idempotent / transactional / in a transaction, topics, records/s, records sent and last write (active ones, written in the last minute, have a green dot). Click one for its partitions: records, last write and the start offset of an open transaction. Kafka keeps this for idempotent and transactional producers (the client default since Kafka 3.0) for a day after their last write (`producer.id.expiration.ms`), and has no client id for them; producers with `enable.idempotence=false` are not listed. |
+| **Consumers** | Consumer groups and their consumers in one list: each group with its state, topics and lag, and under it every active consumer with its partitions and host. Search by group, consumer (client id or host) or topic. Click a group for its offsets and lag per partition (with the consumer that owns each); reset an inactive group to the earliest or latest offset, or delete it. Each topic also has a **Consumers** tab listing the groups that read it. |
+| **Test producers** (Development) | Start test producers on a topic: records per second (up to 1,000), a key and value template (`{{n}}`, `{{ts}}`, `{{uuid}}`), a fixed partition or by key, and several instances at once. Each one shows, live: records acknowledged, rate against target with a 60-second chart, acknowledgement latency (`acks=all`), errors, records in flight, per-partition counts and the last record. Stop, start again (same client id; numbering carries on) and delete. Off unless `HAWKEYE_DEV_PRODUCERS=true` (`make backend` and docker compose set it). |
+| **Test consumers** (Development) | Start test consumers in a group on a topic, from the earliest or latest offset, optionally slowed down per message. Each one shows what it reads, live: messages consumed, messages/second with a 60-second chart, lag, data read, latency from produce to read, rebalances, its partitions and the last message. Add instances to a group to watch partitions being shared out; stop and remove them. Off unless `HAWKEYE_DEV_CONSUMERS=true` (`make backend` and docker compose set it). |
 
 ## Screenshots
 
 ![Topics and messages](screenshots/01-topics-messages.png)
+
+| | |
+| --- | --- |
+| ![Producers: every producer id, one open](screenshots/16-producers.png) | ![Consumers: groups with their consumers](screenshots/17-consumers.png) |
+| ![Sidebar: Overview to Development, Browse messages](screenshots/18-sidebar-overview.png) | |
 
 | | |
 | --- | --- |

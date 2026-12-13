@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Sidebar regrouped**: Overview (Live flow, **Browse messages**), Kafka management (Topics, Brokers), Producer
+  (Producers), Consumer (Consumers) and a new **Development** group with Test producers and Test consumers. The
+  *Produce messages* screen is gone; a topic's **Produce** tab still sends messages. Old `?v=groups` and `?v=produce`
+  links open Consumers and Producers.
+- New **Producers** screen: every producer writing to the cluster, from the partition leaders
+  (`GET /api/clusters/{id}/producers`, Admin `describeProducers`): producer id, idempotent / transactional / in a
+  transaction, topics, records/s, records and last write; click one for its partitions. Covers idempotent and
+  transactional producers (the client default since Kafka 3.0), for a day after their last write.
+- **Consumers** merges Consumer groups with their consumers: each group lists its active members (client id,
+  partitions, host) underneath, and search finds consumers too. `GET /api/clusters/{id}/groups` now returns each
+  group's `consumers`. The group panel no longer repeats the members or the lag.
+- Each fact shown once: the sidebar's topic and broker counts (in the tiles), the "dev" tags (the Development group
+  says it), the top bar's "Hawkeye /" and bootstrap pill (in the sidebar's cluster switcher; on hover over the id),
+  and the Brokers list's "N online" are gone.
+
 - **Strimzi watches `infra-dev` only.** The qa and prod environments are gone: no RoleBindings in `infra-qa` /
   `infra-prod`, and `STRIMZI_NAMESPACE` is `infra-dev`. Run `make strimzi-operator` to apply it.
 
