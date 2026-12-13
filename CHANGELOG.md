@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-13
+
+- **kind dev overlay** runs the test producers and consumers (`HAWKEYE_DEV_PRODUCERS` / `HAWKEYE_DEV_CONSUMERS`
+  `=true` in `deploy/overlays/dev` only; the base stays off).
 
 - **Sidebar regrouped**: Overview (Live flow, **Browse messages**), Kafka management (Topics, Brokers), Producer
   (Producers), Consumer (Consumers) and a new **Development** group with Test producers and Test consumers. The
