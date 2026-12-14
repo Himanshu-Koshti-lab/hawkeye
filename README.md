@@ -6,6 +6,8 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 
 ![Topics and messages](docs/screenshots/01-topics-messages.png)
 
+See all 25 screenshots on one page: [docs/screenshots.md](docs/screenshots.md).
+
 ## Features
 
 - **Sign-in**: users in PostgreSQL with bcrypt hashes, the password encrypted in the browser, lockout and rate limit,
