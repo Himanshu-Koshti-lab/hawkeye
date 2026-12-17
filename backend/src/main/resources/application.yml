@@ -42,6 +42,15 @@ hawkeye:
   # the first time Hawkeye starts with it; a blank password gets a random one, printed in the log once. After that
   # the database wins: users change their own password, and these env vars are ignored for them.
   # Roles: ADMIN (create, delete, produce, purge, change configs and offsets, add clusters), VIEWER (read-only).
+  # Sign in with Heimdall (OpenID Connect), next to the password login: on when the client secret is set. Roles by
+  # Heimdall account id (sub), comma-separated; accounts on neither list are refused. See docs/configuration.md.
+  heimdall:
+    issuer: ${HEIMDALL_ISSUER:http://localhost:8196}
+    url: ${HEIMDALL_URL:}
+    client-id: ${HAWKEYE_HEIMDALL_CLIENT_ID:hawkeye}
+    client-secret: ${HAWKEYE_HEIMDALL_CLIENT_SECRET:}
+    admins: ${HAWKEYE_HEIMDALL_ADMINS:}
+    viewers: ${HAWKEYE_HEIMDALL_VIEWERS:}
   security:
     users:
       - username: admin

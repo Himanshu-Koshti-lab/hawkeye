@@ -57,6 +57,9 @@ spec:
           # (pgaas-agent.yaml). The pod waits in CreateContainerConfigError until the Secret exists.
           envFrom:
             - secretRef: {name: hawkeye-db}
+            # HAWKEYE_HEIMDALL_CLIENT_SECRET: Hawkeye's client secret at Heimdall (`make heimdall-secret`). Optional:
+            # without it the "Sign in with Heimdall" button is hidden and only password logins work.
+            - secretRef: {name: hawkeye-heimdall, optional: true}
           env:
             - {name: KAFKA_BOOTSTRAP_SERVERS, value: KAFKA}   # set by the overlay
             - {name: KAFKA_CLUSTER_NAME, value: NAME}         # set by the overlay

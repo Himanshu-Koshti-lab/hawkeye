@@ -1,4 +1,4 @@
-.PHONY: kafka kafka-down kafka-reset strimzi-operator backend frontend build run test image up down kind-load pgaas-token check-token deploy status port-forward undeploy clean
+.PHONY: kafka kafka-down kafka-reset strimzi-operator backend frontend build run test image up down kind-load pgaas-token check-token heimdall-secret deploy status port-forward undeploy clean
 
 VERSION := $(shell awk '/<artifactId>hawkeye<\/artifactId>/{f=1} f && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' backend/pom.xml)
 IMAGE ?= hawkeye:$(VERSION)
@@ -23,8 +23,14 @@ kafka-reset:
 DEV_MAVEN_OPTS ?= -Xmx192m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
 DEV_JVM_ARGS ?= -Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
 
+## "Sign in with Heimdall" works locally too when kind has the client secret (make heimdall-secret) and Heimdall's
+## port-forward (8196) runs; the same dev admin and viewer as in kind, by their Heimdall id.
+HEIMDALL_SECRET = $$(kubectl -n $(NS) get secret hawkeye-heimdall -o jsonpath='{.data.HAWKEYE_HEIMDALL_CLIENT_SECRET}' 2>/dev/null | base64 -d 2>/dev/null)
+HEIMDALL_ENV    = HAWKEYE_HEIMDALL_CLIENT_SECRET="$(HEIMDALL_SECRET)" \
+                  HAWKEYE_HEIMDALL_ADMINS=d2e88d69-8c14-4b96-957a-c94d840352c0 HAWKEYE_HEIMDALL_VIEWERS=a0b7e4d5-2335-4c35-b15c-18c3fea6a62c
+
 backend:
-	source scripts/pgaas-db.sh && cd backend && MAVEN_OPTS="$(DEV_MAVEN_OPTS)" ./mvnw spring-boot:run \
+	source scripts/pgaas-db.sh && cd backend && $(HEIMDALL_ENV) MAVEN_OPTS="$(DEV_MAVEN_OPTS)" ./mvnw spring-boot:run \
 	  -Dspring-boot.run.profiles=dev -Dspring-boot.run.jvmArguments="$(DEV_JVM_ARGS)"
 
 frontend:
@@ -83,6 +89,15 @@ pgaas-token:
 	  kubectl -n $(NS) create secret generic hawkeye-pgaas-token --from-literal=PGAAS_TOKEN="$$token" \
 	    --dry-run=client -o yaml | kubectl apply -f - >/dev/null && echo "secret/hawkeye-pgaas-token saved"
 	@kubectl -n $(NS) rollout restart deploy/hawkeye-pgaas-agent >/dev/null 2>&1 || true
+
+## The client secret Heimdall showed once when the app "hawkeye" was registered (Heimdall → My apps).
+heimdall-secret:
+	@kubectl apply -f $(OVERLAY)/namespace.yaml >/dev/null
+	@printf "Heimdall client secret for hawkeye: "; stty -echo 2>/dev/null; read secret; stty echo 2>/dev/null; echo; \
+	  test -n "$$secret" || { echo "no secret given"; exit 1; }; \
+	  kubectl -n $(NS) create secret generic hawkeye-heimdall --from-literal=HAWKEYE_HEIMDALL_CLIENT_SECRET="$$secret" \
+	    --dry-run=client -o yaml | kubectl apply -f - >/dev/null && echo "secret/hawkeye-heimdall saved"
+	@kubectl -n $(NS) rollout restart deploy/hawkeye >/dev/null 2>&1 || true
 
 check-token:
 	@kubectl -n $(NS) get secret hawkeye-pgaas-token >/dev/null 2>&1 || \

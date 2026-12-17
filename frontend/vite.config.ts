@@ -9,6 +9,9 @@ export default defineConfig({
     port: 5174,
     proxy: {
       '/api': { target: process.env.API_TARGET ?? 'http://localhost:8095', changeOrigin: true },
+      // Sign in with Heimdall: the start and the callback are server routes, not React ones.
+      '/oauth2': { target: process.env.API_TARGET ?? 'http://localhost:8095' },
+      '/login/oauth2': { target: process.env.API_TARGET ?? 'http://localhost:8095' },
     },
   },
 })

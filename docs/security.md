@@ -25,6 +25,22 @@ The users in configuration (`hawkeye.security.users`, passwords from `HAWKEYE_AD
 gets a random one, printed in the log once. From then on the database is the source of truth and the env vars are
 ignored for that user.
 
+## Sign in with Heimdall
+
+With `HAWKEYE_HEIMDALL_CLIENT_SECRET` set, the login page also offers **Sign in with Heimdall** (OpenID Connect,
+authorization code with PKCE; Spring Security `oauth2Login`). Passwords keep working.
+
+- The role comes from the Heimdall account id (`sub`): `HAWKEYE_HEIMDALL_ADMINS` → ADMIN,
+  `HAWKEYE_HEIMDALL_VIEWERS` → VIEWER. Any other account is refused, and the login page shows its id for an admin.
+- The user is shown and audited under the Heimdall email; there is no Hawkeye password, so **Change password** is
+  hidden and `POST /api/auth/password` refuses.
+- Sign out ends only the Hawkeye session. Heimdall asks "Continue as …?" next time.
+- The ID token is checked by Spring (RS256 against Heimdall's keys, issuer, audience, nonce, expiry).
+
+Setup: register a confidential app `hawkeye` at Heimdall (My apps) with the redirect URIs
+`http://localhost:8195/login/oauth2/code/heimdall` (kind), `http://localhost:8095/...` and
+`http://localhost:5174/...` (local), then `make heimdall-secret`.
+
 ## Password change
 
 Sidebar → **Settings** → **Change password**. Like sign-in, nothing readable leaves the browser:

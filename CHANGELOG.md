@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Sign in with Heimdall** next to the password login (OpenID Connect, Spring Security oauth2Login, PKCE). On when
+  `HAWKEYE_HEIMDALL_CLIENT_SECRET` is set. Roles by Heimdall account id (`HAWKEYE_HEIMDALL_ADMINS` / `_VIEWERS`);
+  other accounts are refused with their id shown. Heimdall users have no password to change here.
+  `GET /api/auth/options`, `provider` in `/api/auth/me`, optional Secret `hawkeye-heimdall`, `make heimdall-secret`.
+
 ## 0.6.0 — 2026-12-13
 
 - **kind: one-click sign-in survives restarts.** The dev overlay sets the seed passwords to `admin@dev` /

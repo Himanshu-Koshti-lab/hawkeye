@@ -45,6 +45,11 @@ How the login works and what each role may do: [security.md](security.md).
 | `HAWKEYE_MAX_FAILED_ATTEMPTS` / `HAWKEYE_LOCK_MINUTES` | `5` / `15` | Wrong passwords in a row that lock an account, and for how long |
 | `HAWKEYE_RATE_LIMIT_ATTEMPTS` / `HAWKEYE_RATE_LIMIT_WINDOW_SECONDS` | `10` / `300` | Sign-in and password-change attempts per client address in the window, then `429` |
 | `HAWKEYE_SECURITY_DEV_QUICK_LOGIN` | `false` (`true` in the `dev` profile and the kind dev overlay) | Lists the seed accounts with their passwords on the login page. Development only |
+| `HAWKEYE_HEIMDALL_CLIENT_SECRET` | blank (off) | Hawkeye's client secret at Heimdall. Set = **Sign in with Heimdall** on, next to passwords ([security.md](security.md#sign-in-with-heimdall)). In kind from the optional Secret `hawkeye-heimdall` (`make heimdall-secret`) |
+| `HAWKEYE_HEIMDALL_CLIENT_ID` | `hawkeye` | Hawkeye's client id at Heimdall |
+| `HEIMDALL_ISSUER` | `http://localhost:8196` | Heimdall's address as browsers see it, and the `iss` of its tokens |
+| `HEIMDALL_URL` | the issuer | Where Hawkeye itself reaches Heimdall for tokens and keys (kind: `http://heimdall.infra-dev.svc.cluster.local:8096`) |
+| `HAWKEYE_HEIMDALL_ADMINS` / `HAWKEYE_HEIMDALL_VIEWERS` | blank | Heimdall account ids (`sub`), comma-separated, that sign in as ADMIN / VIEWER. Other accounts are refused |
 
 Sessions time out after 30 minutes idle (`server.servlet.session.timeout`). More users, or other roles:
 
