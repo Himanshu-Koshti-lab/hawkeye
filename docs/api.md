@@ -12,8 +12,10 @@ text ([security.md](security.md#how-the-login-works)):
 GET    /api/auth/csrf                                  {headerName, token}
 GET    /api/auth/challenge                             {publicKey, nonce}: RSA-OAEP key and single-use nonce
 POST   /api/auth/login                                 form: username, credential = RSA(nonce + "\n" + password) → 204 + session
+GET    /api/auth/options                               {heimdall}: whether "Sign in with Heimdall" is on (public)
+GET    /oauth2/authorization/heimdall                  starts Sign in with Heimdall (redirect); back on / or /?signin=not-allowed|cancelled|failed
 POST   /api/auth/logout
-GET    /api/auth/me                                    user, roles, admin, this and the previous sign-in, policy
+GET    /api/auth/me                                    user, roles, admin, this and the previous sign-in, policy, provider (password|heimdall)
 GET    /api/auth/history?limit=15                      your recent sign-ins, failures and password changes
 POST   /api/auth/password                              form: current, next (both encrypted with one nonce)
 GET    /api/auth/dev-accounts                          seed accounts for quick sign-in (dev profile only, else 404)
