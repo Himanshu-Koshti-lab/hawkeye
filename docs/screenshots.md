@@ -27,6 +27,7 @@ All screenshots from the `screenshots/` folder, in file order.
 - [Login](#login)
 - [Viewer read only](#viewer-read-only)
 - [Settings sign in details](#settings-sign-in-details)
+- [Profile menu](#profile-menu)
 
 ## Topics messages
 
@@ -127,3 +128,7 @@ All screenshots from the `screenshots/` folder, in file order.
 ## Settings sign in details
 
 ![Settings sign in details](screenshots/27-settings-sign-in-details.png)
+
+## Profile menu
+
+![Profile menu](screenshots/28-profile-menu.png)

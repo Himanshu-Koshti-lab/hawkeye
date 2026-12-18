@@ -9,6 +9,7 @@ import FlowView from './components/FlowView'
 import LoginPage from './components/LoginPage'
 import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
+import UserMenu from './components/UserMenu'
 import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Toast, type Notify } from './components/ui'
@@ -64,8 +65,6 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         onAdd={me.admin ? () => setAdding(true) : null}
         view={view}
         onView={setView}
-        me={me}
-        onSignOut={onSignOut}
       />
       <main className="workspace">
         {/* One top bar, as in Red Skull: where you are, how the cluster is doing, the actions. */}
@@ -84,6 +83,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           <button onClick={() => overview.refresh()} title="Refresh the cluster overview">
             ↻ Refresh
           </button>
+          <UserMenu me={me} onSignOut={onSignOut} />
         </header>
 
         {clusters.error && <div className="banner bad">Cannot reach Hawkeye's server: {clusters.error}</div>}

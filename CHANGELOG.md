@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Profile menu, top right.** Your avatar at the right of the top bar opens a menu with who is signed in (user, role),
+  the **Dark / Light** switch, **Settings** and **Sign out**. It closes on Escape or a click elsewhere. Failed sign-in
+  attempts since your last login show as an amber dot on the avatar and a line in the menu. The sidebar no longer
+  has the user block at its foot, so it is navigation only, expanded or collapsed.
+
 ## 0.7.0 — 2026-12-18
 
 - **Sign in with Heimdall** next to the password login (OpenID Connect, Spring Security oauth2Login, PKCE). On when
