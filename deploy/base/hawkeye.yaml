@@ -48,7 +48,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: hawkeye
-          image: hawkeye:0.8.0               # the release version: bumped with backend/pom.xml
+          image: hawkeye:1.0.0               # the release version: bumped with backend/pom.xml
           imagePullPolicy: IfNotPresent      # loaded into kind by `make deploy`, not pulled from a registry
           ports:
             - name: http

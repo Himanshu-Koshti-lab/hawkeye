@@ -1,20 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — 2026-12-18
 
+### Breaking
+- **kind dev runs the Spring profile `dev`** (`SPRING_PROFILES_ACTIVE=dev` in `deploy/overlays/dev/`), and **quick login
+  is off**: the login page no longer lists accounts with their passwords, in kind or locally (`make backend`,
+  `make run`, `make up`). The `dev` profile only sets known seed passwords for users not yet in the database.
+  `HAWKEYE_SECURITY_DEV_QUICK_LOGIN=true` still turns quick login on for a local run.
+
+### Added
 - **Generate Events** (sidebar → Producer): test events written to a topic by Hawkeye's server, from a preset. The
-  first preset, **Card swipe (EDS)**, is EDS's test generator moved here (EDS 3.3.0 drops its own): the same 13
+  first preset, **Card swipe (EDS)**, is EDS's test generator moved here (EDS 4.0.0 drops its own): the same 13
   scenarios (valid, malformed, duplicate, bad Luhn digit, unknown / inactive / blocked / lost-stolen / closed /
   expired card, expiry mismatch, invalid amount, over the limit) and the same test cards. A **stream** (N/s, max 500,
   a share built to be rejected) runs on the server per topic until stopped; **Send one kind** writes N events of one
   scenario. Records carry `producer: hawkeye-generator`, so Live flow names them. ADMIN only; off unless
   `HAWKEYE_GENERATOR=true`, which the `dev` profile and the kind dev overlay set. API under
   `/api/clusters/{id}/generator`.
-
-- **kind dev runs the Spring profile `dev`** (`SPRING_PROFILES_ACTIVE=dev` in `deploy/overlays/dev/`), and **quick login
-  is off**: the login page no longer lists accounts with their passwords, in kind or locally (`make backend`,
-  `make run`, `make up`). The `dev` profile only sets known seed passwords for users not yet in the database.
-  `HAWKEYE_SECURITY_DEV_QUICK_LOGIN=true` still turns quick login on for a local run.
 
 - **Live flow follows the records on (chain).** When an app reads the topic in a consumer group and writes another
   topic under the same name (a producer named by its `transactional.id` or a record header such as `ers-producer`),
@@ -23,6 +25,12 @@
   spinning gear (yellow *process* dots), its writes leave from there, and it shows `in → out` and the share passed on
   (the rest it filtered out, e.g. declined swipes). A *chain* pill names the stages; **⛓ chain on/off** turns it off
   (`?chain=off`). New `GET /api/clusters/{id}/topics/{topic}/downstream` (cached 10 s).
+
+### Upgrading
+- Sign in with a password or Heimdall: the login page no longer lists the dev accounts. For the old one-tap list on a
+  local run, set `HAWKEYE_SECURITY_DEV_QUICK_LOGIN=true`.
+- Test card swipes for EDS now come from **Generate Events** here (EDS 4.0.0 removes its own generator). Set
+  `HAWKEYE_GENERATOR=true` where you want it (the `dev` profile and the kind dev overlay already do).
 
 ## 0.8.0 — 2026-12-18
 
