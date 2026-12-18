@@ -398,6 +398,42 @@ export interface BrowseQuery {
   q?: string
 }
 
+/** Generate Events (GET /api/clusters/{id}/generator). */
+export interface GenScenario {
+  id: string
+  label: string
+  hint: string
+  /** The consuming app should accept it. */
+  valid: boolean
+}
+
+export interface GenPreset {
+  id: string
+  name: string
+  description: string
+  defaultTopic: string
+  scenarios: GenScenario[]
+  example: string
+}
+
+export interface GenStream {
+  topic: string
+  preset: string
+  rate: number
+  invalidPercent: number
+  startedAt: string
+  sent: number
+  failed: number
+  lastError: string | null
+}
+
+export interface GeneratorStatus {
+  enabled: boolean
+  maxRate: number
+  presets: GenPreset[]
+  streams: GenStream[]
+}
+
 export const api = {
   clusters: () => get<Cluster[]>('/api/clusters'),
   addCluster: (name: string, bootstrapServers: string, readOnly: boolean) =>
@@ -441,6 +477,12 @@ export const api = {
 
 
   producers: (id: string) => get<ProducerSummary[]>(`${c(id)}/producers`),
+  generator: (id: string) => get<GeneratorStatus>(`${c(id)}/generator`),
+  startGenerator: (id: string, body: { topic: string; preset: string; rate: number; invalidPercent: number }) =>
+    request<GeneratorStatus>('POST', `${c(id)}/generator/start`, body),
+  stopGenerator: (id: string, topic: string) => request<GeneratorStatus>('POST', `${c(id)}/generator/stop`, { topic }),
+  sendEvents: (id: string, body: { topic: string; preset: string; scenario: string; count: number }) =>
+    request<{ sent: number }>('POST', `${c(id)}/generator/send`, body),
   groups: (id: string) => get<GroupSummary[]>(`${c(id)}/groups`),
   group: (id: string, group: string) => get<GroupDetail>(`${c(id)}/groups/${e(group)}`),
   resetGroup: (id: string, group: string, topic: string, to: 'earliest' | 'latest') =>

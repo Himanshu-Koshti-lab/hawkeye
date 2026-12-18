@@ -7,6 +7,7 @@ import ClusterStrip from './components/ClusterStrip'
 import ConsumersView from './components/ConsumersView'
 import FlowView from './components/FlowView'
 import LoginPage from './components/LoginPage'
+import GenerateView from './components/GenerateView'
 import ProducersView from './components/ProducersView'
 import Sidebar, { type View } from './components/Sidebar'
 import UserMenu from './components/UserMenu'
@@ -14,7 +15,7 @@ import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Toast, type Notify } from './components/ui'
 
-const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'consumers']
+const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'generate', 'consumers']
 /** Links to screens that moved or were removed still open something sensible. */
 const OLD: Record<string, View> = { groups: 'consumers', produce: 'producers', 'dev-producers': 'producers', 'dev-consumers': 'consumers' }
 
@@ -116,6 +117,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         {cluster && !unreachable && view === 'brokers' && <BrokersView key={id} cluster={shown!} overview={o} notify={notify} />}
         {cluster && !unreachable && view === 'messages' && <TopicWorkbench key={id} cluster={shown!} />}
         {cluster && !unreachable && view === 'producers' && <ProducersView key={id} cluster={shown!} />}
+        {cluster && !unreachable && view === 'generate' && <GenerateView key={id} cluster={shown!} notify={notify} />}
         {cluster && !unreachable && view === 'consumers' && <ConsumersView key={id} cluster={shown!} notify={notify} />}
       </main>
 

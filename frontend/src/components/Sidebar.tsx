@@ -1,7 +1,7 @@
 import type { Cluster } from '../api'
 import { useEffect, useRef, useState } from 'react'
 
-export type View = 'flow' | 'messages' | 'topics' | 'brokers' | 'producers' | 'consumers'
+export type View = 'flow' | 'messages' | 'topics' | 'brokers' | 'producers' | 'generate' | 'consumers'
 
 interface Props {
   clusters: Cluster[]
@@ -40,7 +40,10 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: 'Producer',
-    items: [{ id: 'producers', label: 'Producers', glyph: '↥', hint: 'Every producer writing to the cluster; click one for its partitions' }],
+    items: [
+      { id: 'producers', label: 'Producers', glyph: '↥', hint: 'Every producer writing to the cluster; click one for its partitions' },
+      { id: 'generate', label: 'Generate Events', glyph: '✦', hint: 'Write test events to a topic: a steady stream or one kind at a time (card swipes for EDS, …)' },
+    ],
   },
   {
     label: 'Consumer',
