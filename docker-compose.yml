@@ -106,7 +106,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hawkeye
       SPRING_DATASOURCE_USERNAME: hawkeye
       SPRING_DATASOURCE_PASSWORD: hawkeye-local
-      # Local only: the login page lists admin / admin@dev and viewer / viewer@dev for one-click sign-in.
+      # Local only: dev profile, seeds admin / admin@dev and viewer / viewer@dev (no quick login on the page).
       SPRING_PROFILES_ACTIVE: dev
     volumes: [hawkeye-data:/data]
     # The image sizes the heap from this limit (MaxRAMPercentage=60 → ~300 MiB).

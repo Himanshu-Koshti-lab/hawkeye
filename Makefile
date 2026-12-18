@@ -18,7 +18,7 @@ kafka-reset:
 
 ## Local development: `make kafka`, then `make backend` and `make frontend` in two terminals, open http://localhost:5174
 ## The backend signs users in against Hawkeye's PGaas database from kind (scripts/pgaas-db.sh), so `make deploy`
-## must have run once. The dev profile lists admin / viewer on the login page for one-click sign-in.
+## must have run once. The dev profile seeds admin / admin@dev and viewer / viewer@dev (no quick login).
 ## Small JVMs for development: Maven only launches the app, the app gets a 256 MiB heap, serial GC and C1 only.
 DEV_MAVEN_OPTS ?= -Xmx192m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
 DEV_JVM_ARGS ?= -Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k

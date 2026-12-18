@@ -26,7 +26,7 @@ What each screen does, in the sidebar's order: **Overview** (Live flow, Browse m
 | --- | --- |
 | ![Producers: every producer id, one open](screenshots/16-producers.png) | ![Consumers: groups with their consumers](screenshots/17-consumers.png) |
 | ![Sidebar: Overview to Development, Browse messages](screenshots/18-sidebar-overview.png) | ![Top bar, dark](screenshots/19-topbar.png) |
-| ![Top bar, light](screenshots/20-topbar-light.png) | ![Sign-in page, with the dev one-click accounts](screenshots/25-login.png) |
+| ![Top bar, light](screenshots/20-topbar-light.png) | ![Sign-in page (taken when quick login was still on in dev)](screenshots/25-login.png) |
 | ![Signed in as a VIEWER: read-only, with the profile menu open](screenshots/26-viewer-read-only.png) | ![Settings: sign-in details and recent activity](screenshots/27-settings-sign-in-details.png) |
 
 ![Profile menu, top right: user and role, Dark / Light, Settings, Sign out](screenshots/28-profile-menu.png)

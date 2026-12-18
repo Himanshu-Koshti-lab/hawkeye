@@ -26,10 +26,9 @@ patches:
                 env:
                   - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-kafka-bootstrap:9092"}
                   - {name: KAFKA_CLUSTER_NAME, value: infra-dev}
-                  # Development only: the login page lists the seeded users with their passwords.
-                  - {name: HAWKEYE_SECURITY_DEV_QUICK_LOGIN, value: "true"}
-                  # Fixed dev seed passwords (as in application-dev.yml). Blank, a new random one is generated at every
-                  # start, which no longer matches the stored hash, so the quick-login list goes empty after a restart.
+                  # Spring profile dev (application-dev.yml); quick login stays off (docs/security.md).
+                  - {name: SPRING_PROFILES_ACTIVE, value: dev}
+                  # Fixed dev seed passwords (as in application-dev.yml), for users not yet in the database.
                   - {name: HAWKEYE_ADMIN_PASSWORD, value: admin@dev, valueFrom: null}
                   - {name: HAWKEYE_VIEWER_PASSWORD, value: viewer@dev, valueFrom: null}
                   # Sign in with Heimdall: the issuer browsers use (its port-forward) and its in-cluster address.
