@@ -32,7 +32,7 @@ Machine sizing, ports, setup modes and troubleshooting: [docs/initialsetup.md](d
 ```bash
 # Everything in Docker: a 3-broker Kafka cluster (KRaft) and Hawkeye
 make up            # or: docker compose up -d --build --wait
-open http://localhost:8095   # one-click sign-in as admin or viewer
+open http://localhost:8095   # sign in as admin / admin@dev or viewer / viewer@dev
 ```
 
 Or run a released jar (Java 25+, against your own Kafka). Download it from

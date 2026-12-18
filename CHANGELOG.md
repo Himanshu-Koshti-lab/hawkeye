@@ -11,6 +11,11 @@
   `HAWKEYE_GENERATOR=true`, which the `dev` profile and the kind dev overlay set. API under
   `/api/clusters/{id}/generator`.
 
+- **kind dev runs the Spring profile `dev`** (`SPRING_PROFILES_ACTIVE=dev` in `deploy/overlays/dev/`), and **quick login
+  is off**: the login page no longer lists accounts with their passwords, in kind or locally (`make backend`,
+  `make run`, `make up`). The `dev` profile only sets known seed passwords for users not yet in the database.
+  `HAWKEYE_SECURITY_DEV_QUICK_LOGIN=true` still turns quick login on for a local run.
+
 - **Live flow follows the records on (chain).** When an app reads the topic in a consumer group and writes another
   topic under the same name (a producer named by its `transactional.id` or a record header such as `ers-producer`),
   the next topic is drawn to the right as a stage of its own, up to 3 topics. In kind: `card-swipes` → **eds** →

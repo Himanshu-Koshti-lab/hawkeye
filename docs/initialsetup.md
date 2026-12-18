@@ -216,7 +216,8 @@ The first deploy pulls the operator and Kafka images and forms the quorum, which
   deploy keeps the topics. To wipe them: `kubectl -n infra-dev delete pvc -l strimzi.io/cluster=kafka`.
 - There are no topic or user operators: create topics in Hawkeye, or let apps create theirs on start-up.
 - The Docker brokers are still the cluster for local runs (`make kafka`, modes A to C). Kind no longer uses them.
-- The dev overlay turns on the one-click sign-in (`admin` / `admin@dev`, `viewer` / `viewer@dev`). Seed passwords
+- The dev overlay runs the Spring profile `dev` (seed passwords `admin` / `admin@dev`, `viewer` / `viewer@dev` for new
+  databases); quick login is off, so sign in with a password or Heimdall. Seed passwords
   for other environments go in the Secret `hawkeye-auth` ([security.md](security.md#production-checklist)).
 
 ## First-run check

@@ -18,7 +18,7 @@ POST   /api/auth/logout
 GET    /api/auth/me                                    user, roles, admin, this and the previous sign-in, policy, provider (password|heimdall)
 GET    /api/auth/history?limit=15                      your recent sign-ins, failures and password changes
 POST   /api/auth/password                              form: current, next (both encrypted with one nonce)
-GET    /api/auth/dev-accounts                          seed accounts for quick sign-in (dev profile only, else 404)
+GET    /api/auth/dev-accounts                          seed accounts for quick sign-in (only with HAWKEYE_SECURITY_DEV_QUICK_LOGIN=true, else 404)
 ```
 
 Clusters:
