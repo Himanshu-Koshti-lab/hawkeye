@@ -607,7 +607,9 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .avatar.small { width: 24px; height: 24px; font-size: 11px; border-radius: 7px; }
 .avatar-btn { border: 0; cursor: pointer; padding: 0; }
 .avatar-btn { position: relative; }
-.avatar-btn:hover, .avatar-btn[aria-expanded='true'] { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+/* The avatar sits in a bare button, so the button hover colours never repaint it. */
+.user-menu > .avatar-btn, .user-menu > .avatar-btn:hover:not(:disabled) { display: block; border: 0; padding: 0; background: none; border-radius: 9px; }
+.user-menu > .avatar-btn:hover > .avatar, .user-menu > .avatar-btn[aria-expanded='true'] > .avatar { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 /* A failed sign-in attempt since the previous login: an amber dot on the avatar. */
 .avatar-alert { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg); }
 

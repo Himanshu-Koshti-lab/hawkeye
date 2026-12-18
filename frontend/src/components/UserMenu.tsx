@@ -40,14 +40,14 @@ export default function UserMenu({ me, onSignOut }: { me: Me; onSignOut: () => v
     <div className="user-menu" ref={ref}>
       <button
         ref={button}
-        className="avatar avatar-btn"
+        className="avatar-btn"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account: ${me.username}`}
         title={`${me.username} (${me.roles.join(', ')})`}
       >
-        {me.username.slice(0, 1).toUpperCase()}
+        <span className="avatar">{me.username.slice(0, 1).toUpperCase()}</span>
         {failed > 0 && <span className="avatar-alert" aria-hidden="true" />}
       </button>
 

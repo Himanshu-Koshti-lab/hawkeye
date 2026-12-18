@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 — 2026-12-18
 
 - **Profile menu, top right.** Your avatar at the right of the top bar opens a menu with who is signed in (user, role),
   the **Dark / Light** switch, **Settings** and **Sign out**. It closes on Escape or a click elsewhere. Failed sign-in
   attempts since your last login show as an amber dot on the avatar and a line in the menu. The sidebar no longer
-  has the user block at its foot, so it is navigation only, expanded or collapsed.
+  has the user block at its foot, so it is navigation only, expanded or collapsed. The avatar sits in a bare button,
+  so it keeps its colour on hover.
 
 ## 0.7.0 — 2026-12-18
 
