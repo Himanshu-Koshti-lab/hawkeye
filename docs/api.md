@@ -41,6 +41,7 @@ GET    /api/clusters/{id}/topics/{topic}/configs
 PUT    /api/clusters/{id}/topics/{topic}/configs       {name, value}
 GET    /api/clusters/{id}/topics/{topic}/consumers     groups reading it, with lag
 GET    /api/clusters/{id}/topics/{topic}/producers     producers that wrote in the last 5 min: [{producerId, epoch, transactional, name, nameSource, lastTimestamp, partitions: [{partition, records, lastTimestamp}]}]
+GET    /api/clusters/{id}/topics/{topic}/downstream    Live flow's chain: [{from, group, to, producerId, producerName}], an app reading `from` in `group` and writing `to` under the same name, up to 3 topics deep (cached 10 s)
 GET    /api/clusters/{id}/topics/{topic}/messages      ?mode=latest|earliest|offset|timestamp&partition=&offset=&timestamp=&limit=&q=
 POST   /api/clusters/{id}/topics/{topic}/messages      {key, value, partition, headers:[{key,value}], count}
 GET    /api/clusters/{id}/topics/{topic}/messages/stream   server-sent events: new messages

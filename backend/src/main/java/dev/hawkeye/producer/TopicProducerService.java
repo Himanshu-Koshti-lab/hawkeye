@@ -46,7 +46,7 @@ import dev.hawkeye.cluster.Kafka;
 public class TopicProducerService {
 
 	/** Producers that last wrote longer ago are left out (brokers keep their state for a day). */
-	static final Duration ACTIVE = Duration.ofMinutes(5);
+	public static final Duration ACTIVE = Duration.ofMinutes(5);
 	static final Duration RETRY = Duration.ofSeconds(15);
 	/** Records read back per partition to find a producer's last write. */
 	static final int LOOK_BACK = 50;

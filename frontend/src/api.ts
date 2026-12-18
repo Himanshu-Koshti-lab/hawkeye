@@ -183,6 +183,15 @@ export interface TopicProducer {
   partitions: { partition: number; records: number; lastTimestamp: number }[]
 }
 
+/** One step of Live flow's chain: an app that reads `from` in `group` and writes `to` as `producerName`. */
+export interface FlowLink {
+  from: string
+  group: string
+  to: string
+  producerId: number
+  producerName: string
+}
+
 export interface ProducerSummary {
   producerId: number
   epoch: number
@@ -415,6 +424,7 @@ export const api = {
     request<void>('PUT', `${t(id, topic)}/configs`, { name, value }),
   topicConsumers: (id: string, topic: string) => get<GroupLag[]>(`${t(id, topic)}/consumers`),
   topicProducers: (id: string, topic: string) => get<TopicProducer[]>(`${t(id, topic)}/producers`),
+  downstream: (id: string, topic: string) => get<FlowLink[]>(`${t(id, topic)}/downstream`),
 
   browse: (id: string, topic: string, q: BrowseQuery) => {
     const p = new URLSearchParams({ mode: q.mode, limit: String(q.limit) })

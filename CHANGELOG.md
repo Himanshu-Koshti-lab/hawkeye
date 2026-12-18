@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Live flow follows the records on (chain).** When an app reads the topic in a consumer group and writes another
+  topic under the same name (a producer named by its `transactional.id` or a record header such as `ers-producer`),
+  the next topic is drawn to the right as a stage of its own, up to 3 topics. In kind: `card-swipes` → **eds** →
+  `card-swipes-approved` → Falcon's group. The app's group becomes a **processor**: what it reads goes into a
+  spinning gear (yellow *process* dots), its writes leave from there, and it shows `in → out` and the share passed on
+  (the rest it filtered out, e.g. declined swipes). A *chain* pill names the stages; **⛓ chain on/off** turns it off
+  (`?chain=off`). New `GET /api/clusters/{id}/topics/{topic}/downstream` (cached 10 s).
+
 ## 0.8.0 — 2026-12-18
 
 - **Profile menu, top right.** Your avatar at the right of the top bar opens a menu with who is signed in (user, role),

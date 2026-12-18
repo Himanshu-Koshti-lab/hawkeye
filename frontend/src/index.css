@@ -527,7 +527,7 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .sidebar.collapsed .sb-groups { overflow-x: hidden; }
 
 /* ---- Live flow: producers → brokers → consumer groups, with moving dots ---- */
-.flow { --produce: var(--accent); --replicate: var(--idle); --consume: var(--ok); }
+.flow { --produce: var(--accent); --replicate: var(--idle); --consume: var(--ok); --process: var(--warn-fg); }
 .flow .field-inline { display: inline-flex; align-items: center; gap: 6px; }
 .flow .segmented button { padding: 3px 9px; font-size: 11px; }
 .flow-canvas { flex: 1; min-height: 0; overflow: auto hidden; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
@@ -579,12 +579,29 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .flow-dot.produce { fill: var(--produce); filter: drop-shadow(0 0 3px var(--accent)); }
 .flow-dot.replicate { fill: var(--idle-fg); }
 .flow-dot.consume { fill: var(--consume); filter: drop-shadow(0 0 3px var(--ok)); }
+.flow-link.process { stroke: var(--process); stroke-dasharray: 2 3; opacity: .22; }
+.flow-link.process.on { stroke-dasharray: 2 3; animation-duration: .6s; }
+.flow-dot.process { fill: var(--process); filter: drop-shadow(0 0 2px var(--process)); }
+.flow-box.consumer.processor { stroke: var(--process); stroke-opacity: .55; }
+.flow-gear-bg { fill: var(--card); stroke: var(--process); stroke-opacity: .5; transition: fill .4s; }
+.flow-gear.hit .flow-gear-bg { animation: flow-hit-proc .45s ease-out; }
+@keyframes flow-hit-proc { from { fill: var(--warn-bg, rgba(251, 191, 36, .18)); stroke-opacity: 1; } }
+.flow-gear-icon { transform-box: fill-box; transform-origin: center; }
+.flow-gear-icon .teeth { fill: none; stroke: var(--process); stroke-width: 4; stroke-dasharray: 3.1 3.18; }
+.flow-gear-icon .rim { fill: var(--process); }
+.flow-gear-icon .hub { fill: var(--card); }
+.flow-proc:not(.on) .flow-gear-icon { opacity: .5; }
+.flow-proc.on .flow-gear-icon { animation: flow-spin 2.4s linear infinite; }
+@keyframes flow-spin { to { transform: rotate(360deg); } }
+.flow-chain-pill { max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow .toolbar button.tiny.on { color: var(--accent-text); border-color: var(--accent-line); }
 .flow-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 11px; color: var(--muted); }
 .flow-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 .flow-legend i.produce { background: var(--accent); }
 .flow-legend i.replicate { background: var(--idle); }
 .flow-legend i.consume { background: var(--ok); }
-@media (prefers-reduced-motion: reduce) { .flow-link.on { animation: none; } .flow-row.hit .flow-row-bg, .flow-box.hit { animation: none; } }
+.flow-legend i.process { background: var(--warn-fg); }
+@media (prefers-reduced-motion: reduce) { .flow-link.on, .flow-proc.on .flow-gear-icon { animation: none; } .flow-row.hit .flow-row-bg, .flow-box.hit { animation: none; } }
 /* Live flow: start / stop / delete buttons on producers and consumers */
 .flow-btn { cursor: pointer; }
 .flow-btn rect { fill: var(--raise); stroke: var(--line); transition: fill .15s, stroke .15s; }
