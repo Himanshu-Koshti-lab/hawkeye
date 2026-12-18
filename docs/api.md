@@ -46,6 +46,10 @@ GET    /api/clusters/{id}/topics/{topic}/messages      ?mode=latest|earliest|off
 POST   /api/clusters/{id}/topics/{topic}/messages      {key, value, partition, headers:[{key,value}], count}
 GET    /api/clusters/{id}/topics/{topic}/messages/stream   server-sent events: new messages
 GET    /api/clusters/{id}/producers                    producers the partition leaders know, by producer id, with their partitions
+GET    /api/clusters/{id}/generator                    Generate Events: {enabled, maxRate, presets: [{id, name, description, defaultTopic, scenarios: [{id, label, hint, valid}], example}], streams: [{topic, preset, rate, invalidPercent, startedAt, sent, failed, lastError}]}
+POST   /api/clusters/{id}/generator/start              {topic, preset, rate, invalidPercent}: a stream on that topic (replaces a running one)
+POST   /api/clusters/{id}/generator/stop               {topic}
+POST   /api/clusters/{id}/generator/send               {topic, preset, scenario, count}: count (1-1000) events of one scenario now -> {sent}
 GET    /api/clusters/{id}/groups                       each with its active consumers (client id, host, partitions)
 GET    /api/clusters/{id}/groups/{group}
 POST   /api/clusters/{id}/groups/{group}/reset         {topic, to: earliest|latest}

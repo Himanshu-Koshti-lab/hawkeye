@@ -8,6 +8,7 @@
 | `KAFKA_CLUSTER_NAME` / `KAFKA_READ_ONLY` | `local` / `false` | Its name, and whether it is read-only |
 | `HAWKEYE_DATA_DIR` | `~/.hawkeye` (`/data` in Docker) | Where clusters added in the UI are saved; empty = keep them in memory only |
 | `HAWKEYE_PRODUCER_NAME_HEADERS` | `producer,app,application,service,source,client-id,ers-producer` | Live flow names a producer by the first of these headers on the record it wrote last (brokers keep no client id) |
+| `HAWKEYE_GENERATOR` | `false` (`true` with the `dev` profile and in the kind dev overlay) | **Generate Events**: lets ADMINs write test events (e.g. card swipes for EDS) to topics. Writes real records: development only |
 | `HAWKEYE_MAX_MESSAGES` | `500` | The most messages one read returns |
 | `HAWKEYE_MAX_SCAN` | `5000` | Records searched per partition by one search |
 | `HAWKEYE_API_TIMEOUT` / `HAWKEYE_POLL_TIMEOUT` | `15s` / `5s` | Admin call timeout / how long one read polls |

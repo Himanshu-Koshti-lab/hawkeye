@@ -3,6 +3,9 @@
 # (turn it on explicitly with HAWKEYE_SECURITY_DEV_QUICK_LOGIN=true, never on a shared server).
 # The database comes from scripts/pgaas-db.sh (see `make backend`).
 hawkeye:
+  # Generate Events on: local clusters are for test data.
+  generator:
+    enabled: ${HAWKEYE_GENERATOR:true}
   security:
     # Spring Boot replaces (not merges) a list defined in a profile, so both users are declared in full.
     users:

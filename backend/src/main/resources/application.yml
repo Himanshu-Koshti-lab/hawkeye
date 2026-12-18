@@ -73,6 +73,11 @@ hawkeye:
   # Live flow names each producer by the first of these record headers it finds on the producer's last write
   # (brokers keep no client id). Have your producers set one, e.g. `producer: billing-service`.
   producer-name-headers: ${HAWKEYE_PRODUCER_NAME_HEADERS:producer,app,application,service,source,client-id,ers-producer}
+  # Generate Events: writes test events (e.g. card swipes for EDS) to a topic. It writes real records, so it is off
+  # unless asked for: `make backend` and the kind dev overlay switch it on.
+  generator:
+    enabled: ${HAWKEYE_GENERATOR:false}
+    max-rate: 500
   max-messages: 500
   max-scan: 5000
   api-timeout: 15s

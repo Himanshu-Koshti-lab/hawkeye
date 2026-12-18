@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Generate Events** (sidebar → Producer): test events written to a topic by Hawkeye's server, from a preset. The
+  first preset, **Card swipe (EDS)**, is EDS's test generator moved here (EDS 3.3.0 drops its own): the same 13
+  scenarios (valid, malformed, duplicate, bad Luhn digit, unknown / inactive / blocked / lost-stolen / closed /
+  expired card, expiry mismatch, invalid amount, over the limit) and the same test cards. A **stream** (N/s, max 500,
+  a share built to be rejected) runs on the server per topic until stopped; **Send one kind** writes N events of one
+  scenario. Records carry `producer: hawkeye-generator`, so Live flow names them. ADMIN only; off unless
+  `HAWKEYE_GENERATOR=true`, which the `dev` profile and the kind dev overlay set. API under
+  `/api/clusters/{id}/generator`.
+
 - **kind dev runs the Spring profile `dev`** (`SPRING_PROFILES_ACTIVE=dev` in `deploy/overlays/dev/`), and **quick login
   is off**: the login page no longer lists accounts with their passwords, in kind or locally (`make backend`,
   `make run`, `make up`). The `dev` profile only sets known seed passwords for users not yet in the database.

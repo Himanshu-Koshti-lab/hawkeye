@@ -26,6 +26,8 @@ patches:
                 env:
                   - {name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka-kafka-bootstrap:9092"}
                   - {name: KAFKA_CLUSTER_NAME, value: infra-dev}
+                  # Generate Events (test card swipes for EDS and the like): development only.
+                  - {name: HAWKEYE_GENERATOR, value: "true"}
                   # Spring profile dev (application-dev.yml); quick login stays off (docs/security.md).
                   - {name: SPRING_PROFILES_ACTIVE, value: dev}
                   # Fixed dev seed passwords (as in application-dev.yml), for users not yet in the database.
