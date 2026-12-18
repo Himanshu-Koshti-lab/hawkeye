@@ -1,8 +1,5 @@
 import type { Cluster } from '../api'
 import { useEffect, useRef, useState } from 'react'
-import { ThemeSwitch, ThemeToggle } from '../theme'
-import type { Me } from '../api'
-import SettingsDialog from './SettingsDialog'
 
 export type View = 'flow' | 'messages' | 'topics' | 'brokers' | 'producers' | 'consumers'
 
@@ -16,9 +13,6 @@ interface Props {
   onAdd: (() => void) | null
   view: View
   onView: (v: View) => void
-  /** The signed-in user, shown at the foot with Settings and Sign out. */
-  me: Me
-  onSignOut: () => void
 }
 
 interface NavItem {
@@ -71,11 +65,11 @@ function initials(name: string) {
 }
 
 /**
- * Left rail: brand, cluster switcher, views grouped as Overview / Kafka management / Producer / Consumer, theme. Collapses to an icon rail (button or the [ key); the choice is kept in
+ * Left rail: brand, cluster switcher, views grouped as Overview / Kafka management / Producer / Consumer. The signed-in
+ * user, theme and sign-out are in the profile menu at the top right (UserMenu). Collapses to an icon rail (button or the [ key); the choice is kept in
  * this browser. Collapsed, every item keeps its name as a tooltip.
  */
-export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView, me, onSignOut }: Props) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
+export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView }: Props) {
   const [collapsed, setCollapsed] = useState(initiallyCollapsed)
   const toggle = () =>
     setCollapsed((c) => {
@@ -147,49 +141,6 @@ export default function Sidebar({ clusters, current, health, onPick, onAdd, view
         ))}
       </div>
 
-      <div className="sb-foot">
-        {collapsed ? (
-          <>
-            <button className="avatar avatar-btn" onClick={() => setSettingsOpen(true)} title={`${me.username} (${me.roles.join(', ')}): Settings`} aria-label="Settings">
-              {me.username.slice(0, 1).toUpperCase()}
-            </button>
-            <ThemeToggle />
-            <button className="icon" onClick={onSignOut} title="Sign out" aria-label="Sign out">
-              ⏻
-            </button>
-          </>
-        ) : (
-          <>
-            {me.failedAttemptsSincePrevious > 0 && (
-              <button className="sb-alert" onClick={() => setSettingsOpen(true)} title="See the sign-in details">
-                ⚠ {me.failedAttemptsSincePrevious} failed sign-in attempt{me.failedAttemptsSincePrevious > 1 ? 's' : ''} before this login
-              </button>
-            )}
-            <div className="sb-user">
-              <span className="avatar">{me.username.slice(0, 1).toUpperCase()}</span>
-              <div className="sb-user-main">
-                <div className="sb-user-name">
-                  {me.username}
-                  {me.roles.map((r) => (
-                    <span key={r} className={`tag ${r === 'ADMIN' ? 'accent' : ''}`}>
-                      {r}
-                    </span>
-                  ))}
-                </div>
-                <div className="sb-user-cap">{me.admin ? 'Create, delete, produce and change configs' : 'Read-only'}</div>
-              </div>
-            </div>
-            <ThemeSwitch />
-            <div className="sb-actions">
-              <button onClick={() => setSettingsOpen(true)}>Settings</button>
-              <button className="sb-signout" onClick={onSignOut}>
-                Sign out
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-      {settingsOpen && <SettingsDialog me={me} onClose={() => setSettingsOpen(false)} onPasswordChanged={() => setSettingsOpen(false)} />}
     </aside>
   )
 }

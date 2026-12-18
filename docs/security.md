@@ -43,7 +43,7 @@ Setup: register a confidential app `hawkeye` at Heimdall (My apps) with the redi
 
 ## Password change
 
-Sidebar → **Settings** → **Change password**. Like sign-in, nothing readable leaves the browser:
+Profile menu (your avatar, top right) → **Settings** → **Change password**. Like sign-in, nothing readable leaves the browser:
 
 ```
 Browser                                              Hawkeye
