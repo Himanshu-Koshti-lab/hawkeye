@@ -69,6 +69,7 @@ class HawkeyeIntegrationTest {
 		// JUnit makes a new instance (and a new sign-in) per test: keep the per-address limit out of the way.
 		r.add("hawkeye.security.rate-limit-attempts", () -> "1000");
 		r.add("hawkeye.data-dir", () -> "");
+		r.add("hawkeye.generator.enabled", () -> "true");
 		r.add("hawkeye.clusters[0].id", () -> "test");
 		r.add("hawkeye.clusters[0].name", () -> "test");
 		r.add("hawkeye.clusters[0].bootstrap-servers", KAFKA::getBootstrapServers);
@@ -347,5 +348,63 @@ class HawkeyeIntegrationTest {
 
 		Res none = call("GET", "/api/clusters/test/topics/mostly-empty/producers", null);
 		assertThat(none.status()).isEqualTo(200);
+	}
+
+	@Test
+	@Order(12)
+	void generatesEvents() throws Exception {
+		assertThat(call("POST", "/api/clusters/test/topics", "{\"name\":\"swipes\",\"partitions\":3,\"replicationFactor\":1}")
+			.status()).isEqualTo(201);
+
+		Res status = call("GET", "/api/clusters/test/generator", null);
+		assertThat(status.body().get("enabled").asBoolean()).isTrue();
+		JsonNode preset = status.body().get("presets").get(0);
+		assertThat(preset.get("id").asString()).isEqualTo("card-swipe");
+		assertThat(preset.get("scenarios").size()).isEqualTo(13);
+
+		// One of every scenario.
+		int scenarios = 0;
+		for (JsonNode s : preset.get("scenarios")) {
+			Res sent = call("POST", "/api/clusters/test/generator/send", "{\"topic\":\"swipes\",\"preset\":\"card-swipe\",\"scenario\":\""
+					+ s.get("id").asString() + "\",\"count\":2}");
+			assertThat(sent.status()).isEqualTo(200);
+			assertThat(sent.body().get("sent").asInt()).isEqualTo(2);
+			scenarios++;
+		}
+		Res browse = call("GET", "/api/clusters/test/topics/swipes/messages?mode=earliest&limit=500", null);
+		assertThat(browse.body().get("messages").size()).isEqualTo(scenarios * 2);
+		JsonNode first = browse.body().get("messages").get(0);
+		assertThat(first.get("headers").get(0).get("key").asString()).isEqualTo("producer");
+		assertThat(first.get("headers").get(0).get("value").asString()).isEqualTo("hawkeye-generator");
+
+		assertThat(call("POST", "/api/clusters/test/generator/send",
+				"{\"topic\":\"swipes\",\"preset\":\"card-swipe\",\"scenario\":\"NOPE\"}").status()).isEqualTo(400);
+		assertThat(call("POST", "/api/clusters/test/generator/send",
+				"{\"topic\":\"swipes\",\"preset\":\"nope\",\"scenario\":\"VALID\"}").status()).isEqualTo(400);
+
+		// A stream: runs on the server until stopped; one per topic.
+		Res started = call("POST", "/api/clusters/test/generator/start",
+				"{\"topic\":\"swipes\",\"preset\":\"card-swipe\",\"rate\":100,\"invalidPercent\":30}");
+		assertThat(started.status()).isEqualTo(200);
+		assertThat(started.body().get("streams").size()).isEqualTo(1);
+		long sent = 0;
+		for (int i = 0; i < 50 && sent < 20; i++) {
+			Thread.sleep(100);
+			sent = call("GET", "/api/clusters/test/generator", null).body().get("streams").get(0).get("sent").asLong();
+		}
+		assertThat(sent).isGreaterThanOrEqualTo(20);
+		assertThat(call("POST", "/api/clusters/test/generator/start",
+				"{\"topic\":\"swipes\",\"preset\":\"card-swipe\",\"rate\":100000,\"invalidPercent\":0}").status()).isEqualTo(400);
+		Res stopped = call("POST", "/api/clusters/test/generator/stop", "{\"topic\":\"swipes\"}");
+		assertThat(stopped.body().get("streams").size()).isZero();
+
+		// Viewers see the status, not the buttons; read-only clusters refuse.
+		Session viewer = new Session();
+		assertThat(viewer.login("viewer", VIEWER_PASSWORD)).isEqualTo(204);
+		assertThat(viewer.call("GET", "/api/clusters/test/generator", null).status()).isEqualTo(200);
+		assertThat(viewer.call("POST", "/api/clusters/test/generator/send",
+				"{\"topic\":\"swipes\",\"preset\":\"card-swipe\",\"scenario\":\"VALID\"}").status()).isEqualTo(403);
+		assertThat(call("POST", "/api/clusters/ro/generator/send",
+				"{\"topic\":\"swipes\",\"preset\":\"card-swipe\",\"scenario\":\"VALID\"}").status()).isEqualTo(403);
 	}
 }

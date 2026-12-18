@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Generate Events** (sidebar → Producer): test events written to a topic by Hawkeye's server, from a preset. The
+  first preset, **Card swipe (EDS)**, is EDS's test generator moved here (EDS 3.3.0 drops its own): the same 13
+  scenarios (valid, malformed, duplicate, bad Luhn digit, unknown / inactive / blocked / lost-stolen / closed /
+  expired card, expiry mismatch, invalid amount, over the limit) and the same test cards. A **stream** (N/s, max 500,
+  a share built to be rejected) runs on the server per topic until stopped; **Send one kind** writes N events of one
+  scenario. Records carry `producer: hawkeye-generator`, so Live flow names them. ADMIN only; off unless
+  `HAWKEYE_GENERATOR=true`, which the `dev` profile and the kind dev overlay set. API under
+  `/api/clusters/{id}/generator`.
+
 - **Live flow follows the records on (chain).** When an app reads the topic in a consumer group and writes another
   topic under the same name (a producer named by its `transactional.id` or a record header such as `ers-producer`),
   the next topic is drawn to the right as a stage of its own, up to 3 topics. In kind: `card-swipes` → **eds** →
