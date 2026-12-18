@@ -40,7 +40,7 @@ Or run a released jar (Java 25+, against your own Kafka). Download it from
 
 ```bash
 KAFKA_BOOTSTRAP_SERVERS=broker1:9092 SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/hawkeye \
-SPRING_DATASOURCE_USERNAME=hawkeye SPRING_DATASOURCE_PASSWORD=... java -jar hawkeye-0.7.0.jar
+SPRING_DATASOURCE_USERNAME=hawkeye SPRING_DATASOURCE_PASSWORD=... java -jar hawkeye-0.8.0.jar
 # the admin and viewer passwords are printed in the log once (or set HAWKEYE_ADMIN_PASSWORD / _VIEWER_PASSWORD)
 open http://localhost:8095
 ```
