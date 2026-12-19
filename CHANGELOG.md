@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-19
 
 ### Changed
 - **pgaas-agent runs as a sidecar in Hawkeye's pod**, like EDS, ERS, Falcon, Heimdall, RPaaS and Vault Manager,
