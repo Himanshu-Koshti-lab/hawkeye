@@ -9,6 +9,8 @@
   (projected volume `agent-sa`); the app still has none. The Service `hawkeye-pgaas-agent` keeps its name and port
   8080 (now selecting the Hawkeye pod, `publishNotReadyAddresses` on), so the PGaas registry entry is unchanged.
   `make deploy` deletes the old `hawkeye-pgaas-agent` Deployment. Its logs: `kubectl logs deploy/hawkeye -c pgaas-agent`.
+- **Full width.** The views use the whole window, as in Red Skull: no padding and no frame round the list and its
+  panel, no gap under the top bar. One line separates the list from an open panel; Generate Events' cards are bands.
 
 ## 1.0.0 — 2026-12-18
 
