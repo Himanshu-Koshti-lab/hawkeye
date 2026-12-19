@@ -871,10 +871,8 @@ Also fed, not drawn: ${notDrawn.join(', ')}` : ''
         {layout && (
           <div className="flow-canvas">
             <div className="flow-stage">
-              <div className="flow-dock">
-                <FlowGenerator cluster={cluster} topic={name} notify={notify} />
-                <ZoomControls zoom={view.k} onZoom={(f) => zoomBy(f)} onReset={resetView} />
-              </div>
+              <ZoomControls zoom={view.k} onZoom={(f) => zoomBy(f)} onReset={resetView} />
+              <FlowGenerator cluster={cluster} topic={name} notify={notify} />
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${width} ${layout.height}`}

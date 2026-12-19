@@ -5,7 +5,8 @@
 - **Generate Events moved into Live flow.** It is no longer a sidebar screen: a floating bar next to the zoom
   buttons starts or stops a stream to the topic on screen (events per second, ▶ Start / ■ Stop, sent count while it
   runs). **✦** opens the rest: the share built to be rejected, *Send one kind* (N events of one scenario) and the
-  streams running on other topics, each with its own stop. Old `?v=generate` links open Live flow. The bar shows only
+  streams running on other topics, each with its own stop. Drag it by **⠿** anywhere over the diagram and resize
+  it from its top-left corner; place and size are remembered, and double-clicking ⠿ puts it back beside zoom. Old `?v=generate` links open Live flow. The bar shows only
   when the server runs with `HAWKEYE_GENERATOR=true`.
 
 ## 1.2.0 — 2026-12-19
