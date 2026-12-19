@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-20
 ### Changed
 - **Generate Events moved into Live flow.** It is no longer a sidebar screen: a floating bar next to the zoom
   buttons starts or stops a stream to the topic on screen (events per second, ▶ Start / ■ Stop, sent count while it
