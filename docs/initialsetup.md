@@ -308,6 +308,6 @@ For Hawkeye itself:
 | Port 8095 / 5174 already in use | Another Hawkeye is running, or set `PORT=…` (and start Vite with `API_TARGET=http://localhost:<port>`) |
 | Live flow is slow on an old laptop | Use **❚❚ motion** to pause the dots (the numbers keep updating), |
 | `Failed to configure a DataSource: 'url' attribute is not specified` | No database: set `SPRING_DATASOURCE_*`, or run `make deploy` once so `make backend` finds the Secret `hawkeye-db` |
-| `pgaas-db: no Secret hawkeye-db in the cluster yet` | `make deploy` hasn't finished: `kubectl -n infra-dev logs deploy/hawkeye-pgaas-agent` (token missing? registry entry?) |
+| `pgaas-db: no Secret hawkeye-db in the cluster yet` | `make deploy` hasn't finished: `kubectl -n infra-dev logs deploy/hawkeye -c pgaas-agent` (token missing? registry entry?) |
 
 > **Security:** every screen needs a sign-in; only ADMINs can change a cluster. See [security.md](security.md).

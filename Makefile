@@ -88,7 +88,7 @@ pgaas-token:
 	  test -n "$$token" || { echo "no token given"; exit 1; }; \
 	  kubectl -n $(NS) create secret generic hawkeye-pgaas-token --from-literal=PGAAS_TOKEN="$$token" \
 	    --dry-run=client -o yaml | kubectl apply -f - >/dev/null && echo "secret/hawkeye-pgaas-token saved"
-	@kubectl -n $(NS) rollout restart deploy/hawkeye-pgaas-agent >/dev/null 2>&1 || true
+	@kubectl -n $(NS) rollout restart deploy/hawkeye >/dev/null 2>&1 || true
 
 ## The client secret Heimdall showed once when the app "hawkeye" was registered (Heimdall → My apps).
 heimdall-secret:
@@ -104,16 +104,17 @@ check-token:
 	  { echo "No PGaas app token yet: ask a PGaas admin to issue one for hawkeye/$(ENV), then run: make pgaas-token"; exit 1; }
 
 deploy: strimzi-operator kind-load check-token
+	@# pgaas-agent used to be a Deployment of its own; it is a sidecar in Hawkeye's pod now, so the old one goes.
+	@kubectl -n $(NS) delete deploy/hawkeye-pgaas-agent --ignore-not-found >/dev/null
 	@# Same image tag after a rebuild: if it was already running, restart it so the pod picks up the new image.
 	@existed=$$(kubectl -n $(NS) get deploy/hawkeye -o name 2>/dev/null); \
 	  kubectl apply -k $(OVERLAY) && \
 	  if [ -n "$$existed" ]; then kubectl -n $(NS) rollout restart deploy/hawkeye; fi
 	@# The first start pulls the Kafka image and forms the quorum: a few minutes.
 	kubectl -n $(NS) wait kafka/kafka --for=condition=Ready --timeout=600s
-	kubectl -n $(NS) rollout status deploy/hawkeye-pgaas-agent --timeout=120s
 	@# Hawkeye waits for the Secret hawkeye-db, which pgaas-agent writes once PGaas sends the credentials.
 	kubectl -n $(NS) rollout status deploy/hawkeye --timeout=300s || \
-	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/hawkeye-pgaas-agent"; exit 1; }
+	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/hawkeye -c pgaas-agent"; exit 1; }
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:

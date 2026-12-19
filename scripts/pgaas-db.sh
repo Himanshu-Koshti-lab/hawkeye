@@ -24,7 +24,7 @@ pgaas_db_env() {
   value=$(kubectl -n "$HAWKEYE_NS" get secret hawkeye-db -o jsonpath='{.data.PGDATABASE}' 2>/dev/null)
   if [ -z "$value" ]; then
     _pgaas_fail "no Secret hawkeye-db in the cluster yet. Run 'make deploy' once (it gets the database from PGaas),
-           or check: kubectl -n $HAWKEYE_NS logs deploy/hawkeye-pgaas-agent"
+           or check: kubectl -n $HAWKEYE_NS logs deploy/hawkeye -c pgaas-agent"
     return 1
   fi
   _pgaas_get() { kubectl -n "$HAWKEYE_NS" get secret hawkeye-db -o jsonpath="{.data.$1}" | base64 -d; }

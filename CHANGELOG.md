@@ -3,8 +3,14 @@
 ## Unreleased
 
 ### Changed
+- **pgaas-agent runs as a sidecar in Hawkeye's pod**, like EDS, ERS, Falcon, Heimdall, RPaaS and Vault Manager,
+  instead of as a Deployment of its own. It starts before Hawkeye (native sidecar: an init container with
+  `restartPolicy: Always`) and listens on 9080 in the pod. Only the agent container gets a service-account token
+  (projected volume `agent-sa`); the app still has none. The Service `hawkeye-pgaas-agent` keeps its name and port
+  8080 (now selecting the Hawkeye pod, `publishNotReadyAddresses` on), so the PGaas registry entry is unchanged.
+  `make deploy` deletes the old `hawkeye-pgaas-agent` Deployment. Its logs: `kubectl logs deploy/hawkeye -c pgaas-agent`.
 - **Full width.** The views use the whole window, as in Red Skull: no padding and no frame round the list and its
-  panel, no gap under the top bar. One line separates the list from an open panel.
+  panel, no gap under the top bar. One line separates the list from an open panel; Generate Events' cards are bands.
 
 ## 1.0.0 — 2026-12-18
 
