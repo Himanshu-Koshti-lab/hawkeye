@@ -1,7 +1,6 @@
 # Changelog
 
-## Unreleased
-
+## 1.2.0 — 2026-12-19
 ### Changed
 - **Ocean-blue palette.** The accent is now the shared scale `#0077b6 #0096c7 #00b4d8 #48cae4 #90e0ef #ade8f4
   #caf0f8` (cyan on dark with dark text on solid buttons, deep ocean blue on light), like Vault Manager 2.5.0.
