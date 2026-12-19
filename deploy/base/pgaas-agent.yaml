@@ -6,91 +6,22 @@
 # 2. It proves who it is with the app token a PGaas admin issued (Registry screen), kept in the Secret
 #    "hawkeye-pgaas-token" (`make pgaas-token`).
 # 3. PGaas creates hawkeye-dev-host-request-db and POSTs the credentials, signed, to the url above.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: hawkeye-pgaas-agent
-  labels: {app.kubernetes.io/name: hawkeye-pgaas-agent, app.kubernetes.io/part-of: hawkeye}
----
-# It may write only the one Secret. "create" cannot be limited to a name in Kubernetes RBAC, so it can create
-# Secrets in this namespace, but only read and change hawkeye-db.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: hawkeye-pgaas-agent
-rules:
-  - apiGroups: [""]
-    resources: [secrets]
-    verbs: [create]
-  - apiGroups: [""]
-    resources: [secrets]
-    resourceNames: [hawkeye-db]
-    verbs: [get, patch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: hawkeye-pgaas-agent
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: hawkeye-pgaas-agent}
-subjects:
-  - {kind: ServiceAccount, name: hawkeye-pgaas-agent}
----
+#
+# It runs as a sidecar in Hawkeye's own pod (hawkeye.yaml), not as a Deployment of its own. This file holds what it
+# needs besides the container: its identity, what it may do, and the address PGaas delivers to.
+# The address in the PGaas registry. It keeps its name, so the registry entry did not change when the agent moved
+# into Hawkeye's pod: it now selects the Hawkeye pod and reaches the sidecar's port.
 apiVersion: v1
 kind: Service
 metadata:
   name: hawkeye-pgaas-agent
   labels: {app.kubernetes.io/name: hawkeye-pgaas-agent, app.kubernetes.io/part-of: hawkeye}
 spec:
-  selector: {app.kubernetes.io/name: hawkeye-pgaas-agent}
+  selector: {app.kubernetes.io/name: hawkeye}
+  # Route to the agent even while the pod is not Ready: Hawkeye only becomes Ready after the agent has written the
+  # Secret it needs, so on a first install a Service of ready pods only would never let PGaas deliver.
+  publishNotReadyAddresses: true
   ports:
     - name: http
       port: 8080
-      targetPort: http
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: hawkeye-pgaas-agent
-  labels: {app.kubernetes.io/name: hawkeye-pgaas-agent, app.kubernetes.io/part-of: hawkeye}
-spec:
-  replicas: 1
-  selector:
-    matchLabels: {app.kubernetes.io/name: hawkeye-pgaas-agent}
-  template:
-    metadata:
-      labels: {app.kubernetes.io/name: hawkeye-pgaas-agent, app.kubernetes.io/part-of: hawkeye}
-    spec:
-      serviceAccountName: hawkeye-pgaas-agent
-      enableServiceLinks: false
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 10001
-        runAsGroup: 10001
-        seccompProfile: {type: RuntimeDefault}
-      containers:
-        - name: agent
-          image: pgaas-agent:0.11.0
-          imagePullPolicy: IfNotPresent   # PGaas v0.11.0: built and loaded into kind by `make agent-image` in the PGaas repo
-          ports:
-            - name: http
-              containerPort: 8080
-          env:
-            - {name: PGAAS_APP, value: hawkeye}
-            - {name: PGAAS_ENV, value: ENV}                                      # set by the overlay
-            - {name: PGAAS_URL, value: "http://pgaas.NAMESPACE.svc.cluster.local:8090"}   # set by the overlay
-            - {name: SECRET_NAME, value: hawkeye-db}
-            - name: PGAAS_TOKEN
-              valueFrom: {secretKeyRef: {name: hawkeye-pgaas-token, key: PGAAS_TOKEN}}
-          readinessProbe:
-            httpGet: {path: /healthz, port: http}
-            periodSeconds: 10
-          livenessProbe:
-            httpGet: {path: /healthz, port: http}
-            periodSeconds: 30
-          resources:
-            requests: {cpu: 10m, memory: 32Mi}
-            limits: {memory: 64Mi}
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: {drop: [ALL]}
+      targetPort: agent
