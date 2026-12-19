@@ -271,7 +271,7 @@ textarea { resize: vertical; line-height: 1.5; }
 /* One top bar, as in Red Skull: the cluster name, a compact strip (where, then how it is doing), the actions. */
 .topbar {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: none;
-  padding: 10px 20px; margin-bottom: 12px; border-bottom: 1px solid var(--line-soft);
+  padding: 10px 20px; border-bottom: 1px solid var(--line-soft);
 }
 .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .topbar .crumbs { flex: none; max-width: 260px; }
@@ -303,7 +303,19 @@ textarea { resize: vertical; line-height: 1.5; }
 .health-bar i.bad { background: var(--bad); }
 @media (max-width: 1600px) { .cl-id { display: none; } }
 
-.main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 20px 18px; }
+.main { flex: 1; min-height: 0; display: flex; }
+/* Full width (as in Red Skull): the views fill the space edge to edge, with no padding and no frame round them.
+   Thin lines separate the parts: the list and an open panel, the sections of a page, the two columns, the stats. */
+.page { background: var(--card); }
+.scroll > .page { min-height: 100%; }
+:where(.main, .page, .grid-2, .stack) > .card { border: 0; border-radius: 0; }
+.main > * + * { border-left: 1px solid var(--line); }
+.page > * + * { border-top: 1px solid var(--line); }
+.grid-2 > * + * { border-left: 1px solid var(--line); }
+.stack { display: flex; flex-direction: column; }
+.stack > * + * { border-top: 1px solid var(--line); }
+.stats > :where(.stat) { border: 0; border-radius: 0; }
+.stats > .stat + .stat { border-left: 1px solid var(--line-soft); }
 
 /* ============================================================
    Lists (brokers, topics, groups)
@@ -703,13 +715,17 @@ button.sb-alert { text-align: left; cursor: pointer; }
 
 /* ---- Generate Events ---- */
 .main.gen { overflow-y: auto; }
-.gen-page { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; max-width: 1400px; height: max-content; }
+.gen-page { flex: 1; min-width: 0; display: flex; flex-direction: column; height: max-content; }
+/* Full width: the page's cards are bands split by lines, as in the other views. */
+.gen-page > * + *, .gen-grid > * + * { border-top: 1px solid var(--line); }
+.gen-grid > * + * { border-top: 0; border-left: 1px solid var(--line); }
+:where(.gen-page, .gen-grid) > .card { border: 0; border-radius: 0; }
 .gen-page > * { flex-shrink: 0; }
 .gen-page .banner { margin: 0; }
 .gen-loading { padding: 32px; }
 .gen-setup { max-width: none; padding-bottom: 14px; }
 .gen-setup .field-row { display: flex; gap: 14px; flex-wrap: wrap; }
-.gen-grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.gen-grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
 @media (max-width: 1100px) { .gen-grid { grid-template-columns: 1fr; } }
 .gen-pct { color: var(--heading); }
 .gen-count { display: inline-flex; align-items: center; gap: 6px; }

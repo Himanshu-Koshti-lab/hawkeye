@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Full width.** The views use the whole window, as in Red Skull: no padding and no frame round the list and its
+  panel, no gap under the top bar. One line separates the list from an open panel.
+
 ## 1.0.0 — 2026-12-18
 
 ### Breaking
