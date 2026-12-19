@@ -548,8 +548,26 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .flow-stage { flex: 1; min-height: 320px; position: relative; overflow: hidden; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--card); }
 .flow-canvas svg { display: block; min-width: 900px; font-family: var(--mono); cursor: grab; touch-action: none; user-select: none; }
 .flow-canvas svg.dragging { cursor: grabbing; }
-.flow-zoom { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--card2); box-shadow: 0 4px 14px var(--shadow); }
+.flow-dock { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.flow-dock > * { pointer-events: auto; }
+.flow-zoom { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--card2); box-shadow: 0 4px 14px var(--shadow); }
 .flow-zoom button { min-width: 26px; height: 24px; padding: 0 6px; font-size: 13px; }
+.flow-gen { display: flex; flex-direction: column; gap: 6px; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; background: var(--card2); box-shadow: 0 4px 14px var(--shadow); padding: 3px; max-width: 420px; }
+.flow-gen-bar { display: flex; align-items: center; gap: 6px; }
+.flow-gen-bar .icon { min-width: 26px; height: 24px; padding: 0 6px; font-size: 13px; }
+.flow-gen-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--heading); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.flow-gen-rate { width: 58px; height: 24px; padding: 0 6px; font-size: 12px; }
+.flow-gen-bar .tiny { height: 24px; }
+.flow-gen-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 6px; border-bottom: 1px solid var(--line); }
+.flow-gen-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.flow-gen-row { display: flex; align-items: center; gap: 8px; }
+.flow-gen-row input[type=range] { flex: 1; }
+.flow-gen-pct { min-width: 36px; text-align: right; color: var(--heading); font-variant-numeric: tabular-nums; }
+.flow-gen-n { width: 60px; height: 24px; padding: 0 6px; font-size: 12px; }
+.flow-gen-kinds { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow-y: auto; }
+.flow-gen-kinds .valid { border-color: var(--accent-line, var(--accent)); }
+.flow-gen-stats, .flow-gen-others { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.flow-gen-other { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
 .flow-zoom .flow-zoom-level { font-size: 10.5px; min-width: 46px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .flow-col { fill: var(--faint); font-size: 10px; letter-spacing: 1px; font-weight: 600; }
 .flow-box { fill: var(--card2); stroke: var(--line); stroke-width: 1; }
@@ -716,24 +734,3 @@ a.button.sso:focus-visible { outline: 2px solid var(--accent-line); outline-offs
 button.sb-alert { text-align: left; cursor: pointer; }
 
 /* ---- Generate Events ---- */
-.main.gen { overflow-y: auto; }
-.gen-page { flex: 1; min-width: 0; display: flex; flex-direction: column; height: max-content; }
-/* Full width: the page's cards are bands split by lines, as in the other views. */
-.gen-page > * + *, .gen-grid > * + * { border-top: 1px solid var(--line); }
-.gen-grid > * + * { border-top: 0; border-left: 1px solid var(--line); }
-:where(.gen-page, .gen-grid) > .card { border: 0; border-radius: 0; }
-.gen-page > * { flex-shrink: 0; }
-.gen-page .banner { margin: 0; }
-.gen-loading { padding: 32px; }
-.gen-setup { max-width: none; padding-bottom: 14px; }
-.gen-setup .field-row { display: flex; gap: 14px; flex-wrap: wrap; }
-.gen-grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
-@media (max-width: 1100px) { .gen-grid { grid-template-columns: 1fr; } }
-.gen-pct { color: var(--heading); }
-.gen-count { display: inline-flex; align-items: center; gap: 6px; }
-.gen-count input { width: 70px; }
-.gen-scenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; padding: 12px; }
-.gen-scenarios button { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; white-space: normal; }
-.gen-scenarios button .s { font-size: 10.5px; color: var(--faint); }
-.gen-scenarios button.valid { border-color: var(--accent-line, rgba(168, 85, 247, .5)); }
-.gen-example { padding: 12px 14px; }

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+### Changed
+- **Generate Events moved into Live flow.** It is no longer a sidebar screen: a floating bar next to the zoom
+  buttons starts or stops a stream to the topic on screen (events per second, ▶ Start / ■ Stop, sent count while it
+  runs). **✦** opens the rest: the share built to be rejected, *Send one kind* (N events of one scenario) and the
+  streams running on other topics, each with its own stop. Old `?v=generate` links open Live flow. The bar shows only
+  when the server runs with `HAWKEYE_GENERATOR=true`.
+
 ## 1.2.0 — 2026-12-19
 ### Changed
 - **Ocean-blue palette.** The accent is now the shared scale `#0077b6 #0096c7 #00b4d8 #48cae4 #90e0ef #ade8f4

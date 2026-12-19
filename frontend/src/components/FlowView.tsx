@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'rea
 import { api, type Cluster, type FlowLink, type GroupLag, type Overview, type TopicDetail, type TopicProducer } from '../api'
 import { count } from '../format'
 import { readQuery, usePoll, writeQuery } from '../hooks'
+import FlowGenerator from './FlowGenerator'
 import { Confirm, type Notify } from './ui'
 
 /*
@@ -870,7 +871,10 @@ Also fed, not drawn: ${notDrawn.join(', ')}` : ''
         {layout && (
           <div className="flow-canvas">
             <div className="flow-stage">
-              <ZoomControls zoom={view.k} onZoom={(f) => zoomBy(f)} onReset={resetView} />
+              <div className="flow-dock">
+                <FlowGenerator cluster={cluster} topic={name} notify={notify} />
+                <ZoomControls zoom={view.k} onZoom={(f) => zoomBy(f)} onReset={resetView} />
+              </div>
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${width} ${layout.height}`}
