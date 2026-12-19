@@ -39,17 +39,17 @@ patches:
                   # Roles by Heimdall account id (sub); other Heimdall accounts are refused.
                   - {name: HAWKEYE_HEIMDALL_ADMINS, value: "d2e88d69-8c14-4b96-957a-c94d840352c0"}   # rhea.winter@admin.com
                   - {name: HAWKEYE_HEIMDALL_VIEWERS, value: "a0b7e4d5-2335-4c35-b15c-18c3fea6a62c"}  # nova.blake@viewer.com
-  # pgaas-agent asks the PGaas of the same environment for the registry entry hawkeye/dev.
-  - target: {kind: Deployment, name: hawkeye-pgaas-agent}
+  # pgaas-agent (the sidecar in Hawkeye's pod) asks the PGaas of the same environment for the registry entry hawkeye/dev.
+  - target: {kind: Deployment, name: hawkeye}
     patch: |-
       apiVersion: apps/v1
       kind: Deployment
-      metadata: {name: hawkeye-pgaas-agent}
+      metadata: {name: hawkeye}
       spec:
         template:
           spec:
-            containers:
-              - name: agent
+            initContainers:
+              - name: pgaas-agent
                 env:
                   - {name: PGAAS_ENV, value: dev}
                   - {name: PGAAS_URL, value: "http://pgaas.infra-dev.svc.cluster.local:8090"}

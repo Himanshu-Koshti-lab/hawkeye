@@ -39,13 +39,50 @@ spec:
     spec:
       # No Docker-link style env vars (HAWKEYE_PORT=tcp://...) for every Service: they can clash with app settings.
       enableServiceLinks: false
-      automountServiceAccountToken: false   # the app never talks to the Kubernetes API
+      # The pod runs as pgaas-agent's service account, but no token is mounted for the whole pod: only the agent
+      # container gets one (volume agent-sa below). The app never talks to the Kubernetes API.
+      serviceAccountName: hawkeye-pgaas-agent
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001                      # the volume is writable by the app user
         seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # pgaas-agent as a sidecar (an init container that keeps running: restartPolicy Always). It starts before
+        # Hawkeye and runs for the pod's whole life. On the first start Hawkeye waits for the Secret hawkeye-db, which
+        # the agent writes once PGaas delivers; Kubernetes retries Hawkeye until it is there.
+        - name: pgaas-agent
+          image: pgaas-agent:0.11.0
+          imagePullPolicy: IfNotPresent   # PGaas v0.11.0: built and loaded into kind by `make agent-image` in the PGaas repo
+          restartPolicy: Always
+          ports:
+            - name: agent
+              containerPort: 9080   # not 8080: the agent shares the pod's network with the app
+          env:
+            - {name: PGAAS_APP, value: hawkeye}
+            - {name: PGAAS_ENV, value: ENV}                                      # set by the overlay
+            - {name: PGAAS_URL, value: "http://pgaas.NAMESPACE.svc.cluster.local:8090"}   # set by the overlay
+            - {name: SECRET_NAME, value: hawkeye-db}
+            - {name: PORT, value: "9080"}
+            - name: PGAAS_TOKEN
+              valueFrom: {secretKeyRef: {name: hawkeye-pgaas-token, key: PGAAS_TOKEN}}
+          volumeMounts:
+            - {name: agent-sa, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true}
+          readinessProbe:
+            httpGet: {path: /healthz, port: agent}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: agent}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
       containers:
         - name: hawkeye
           image: hawkeye:1.0.0               # the release version: bumped with backend/pom.xml
@@ -97,3 +134,10 @@ spec:
           persistentVolumeClaim: {claimName: hawkeye-data}
         - name: tmp
           emptyDir: {}
+        # The agent's service account token, CA and namespace: what Kubernetes mounts by default, here for one container.
+        - name: agent-sa
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, expirationSeconds: 3607}
+              - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}
+              - downwardAPI: {items: [{path: namespace, fieldRef: {fieldPath: metadata.namespace}}]}
