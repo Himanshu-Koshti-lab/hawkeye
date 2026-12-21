@@ -13,6 +13,7 @@ import UserMenu from './components/UserMenu'
 import TopicWorkbench from './components/TopicWorkbench'
 import TopicsView from './components/TopicsView'
 import { Confirm, Toast, type Notify } from './components/ui'
+import AboutButton from './components/About'
 
 const VIEWS: View[] = ['flow', 'messages', 'topics', 'brokers', 'producers', 'consumers']
 /** Links to screens that moved or were removed still open something sensible. */
@@ -83,6 +84,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           <button onClick={() => overview.refresh()} title="Refresh the cluster overview">
             ↻ Refresh
           </button>
+          <AboutButton />
           <UserMenu me={me} onSignOut={onSignOut} />
         </header>
 

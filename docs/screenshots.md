@@ -142,3 +142,11 @@ All screenshots from the `screenshots/` folder, in file order.
 ## Live flow chain light
 
 ![Live flow chain light](screenshots/30-live-flow-chain-light.png)
+
+## About
+
+**ⓘ About** at the top right: how an app shows up in Hawkeye, with a moving diagram of who talks to whom.
+
+![About](screenshots/34-about.png)
+
+![The moving diagram](screenshots/35-about-flow.gif)
