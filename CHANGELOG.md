@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+### Added
+- **About** (`ⓘ About` at the top right, `#about`): how an app shows up in Hawkeye. A moving diagram plays the messages
+  between your app and Hawkeye in order, followed by the steps with copyable snippets, code examples and a
+  who-talks-to-whom table. No API change.
+
 ## 1.3.0 — 2026-12-20
 ### Changed
 - **Generate Events moved into Live flow.** It is no longer a sidebar screen: a floating bar next to the zoom

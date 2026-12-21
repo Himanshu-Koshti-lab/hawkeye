@@ -6,7 +6,13 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 
 ![Topics and messages](docs/screenshots/01-topics-messages.png)
 
-See all 25 screenshots on one page: [docs/screenshots.md](docs/screenshots.md).
+**ⓘ About** (top right, or `#about`) shows how an app shows up in Hawkeye: a moving diagram of who talks to whom, the steps with copyable snippets, code examples and how each call is secured.
+
+| The About page | Who talks to whom, in order |
+|---|---|
+| ![About: what Hawkeye is and how to connect your app](docs/screenshots/34-about.png) | ![The moving diagram of the messages between your app and Hawkeye](docs/screenshots/35-about-flow.gif) |
+
+See all 27 screenshots on one page: [docs/screenshots.md](docs/screenshots.md).
 
 ## Features
 
