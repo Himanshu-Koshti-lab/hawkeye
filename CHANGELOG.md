@@ -6,6 +6,13 @@
   between your app and Hawkeye in order, followed by the steps with copyable snippets, code examples and a
   who-talks-to-whom table. No API change.
 
+### Removed
+- **Dark theme.** Hawkeye is light only: the Dark / Light switch is gone from the login page and the profile menu,
+  and a saved `hawkeye.theme` choice is ignored.
+
+### Fixed
+- The login page's password box had no input style (a plain white box); it now matches the username box.
+
 ## 1.3.0 — 2026-12-20
 ### Changed
 - **Generate Events moved into Live flow.** It is no longer a sidebar screen: a floating bar next to the zoom

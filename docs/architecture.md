@@ -5,8 +5,8 @@
   live tail opens its own short-lived consumer **without a group id**: it reads assigned partitions and commits
   nothing, so browsing never shows up as a consumer group and never moves anyone's offsets. Live tails run on
   virtual threads; at most 20 are open at once, each closes after 30 minutes.
-- **Frontend** (`frontend/`, React 19 + Vite, no UI library): the same design tokens, JetBrains Mono and dark/light
-  themes as Red Skull. What you have selected (cluster, view, topic, tab) is kept in the URL, so you can bookmark
+- **Frontend** (`frontend/`, React 19 + Vite, no UI library): the same design tokens, JetBrains Mono and light
+  theme as Red Skull (light only, no theme switch). What you have selected (cluster, view, topic, tab) is kept in the URL, so you can bookmark
   or share a view.
 - **Packaging**: `make build` puts the UI into the jar (`frontend/dist` → `static/`). The Docker image is
   multi-stage and runs as a non-root user (uid 10001).
