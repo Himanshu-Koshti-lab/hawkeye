@@ -26,8 +26,8 @@ What each screen does, in the sidebar's order: **Overview** (Live flow, Browse m
 | | |
 | --- | --- |
 | ![Producers: every producer id, one open](screenshots/16-producers.png) | ![Consumers: groups with their consumers](screenshots/17-consumers.png) |
-| ![Sidebar: Overview to Development, Browse messages](screenshots/18-sidebar-overview.png) | ![Top bar, dark](screenshots/19-topbar.png) |
-| ![Top bar, light](screenshots/20-topbar-light.png) | ![Sign-in page (taken when quick login was still on in dev)](screenshots/25-login.png) |
+| ![Sidebar: Overview to Consumers, Topics](screenshots/18-sidebar-overview.png) | ![Top bar](screenshots/19-topbar.png) |
+| ![Sign-in page](screenshots/25-login.png) | |
 | ![Signed in as a VIEWER: read-only, with the profile menu open](screenshots/26-viewer-read-only.png) | ![Settings: sign-in details and recent activity](screenshots/27-settings-sign-in-details.png) |
 
 ![Profile menu, top right: user and role, Settings, Sign out](screenshots/28-profile-menu.png)
@@ -40,7 +40,7 @@ What each screen does, in the sidebar's order: **Overview** (Live flow, Browse m
 | ![Add cluster](screenshots/08-add-cluster.png) | ![Collapsed sidebar](screenshots/07-sidebar-collapsed.png) |
 | ![Live flow](screenshots/10-live-flow.png) | ![Live flow zoomed in](screenshots/11-live-flow-zoom.png) |
 | ![Clean broker: confirm](screenshots/14-clean-broker-confirm.png) | |
-| ![Live flow chain: card-swipes → eds → card-swipes-approved → Falcon](screenshots/29-live-flow-chain.png) | ![Live flow chain, light](screenshots/30-live-flow-chain-light.png) |
+| ![Live flow chain: card-swipes → eds → card-swipes-approved → Falcon](screenshots/29-live-flow-chain.png) | |
 | ![Generate Events on Live flow: the bar next to zoom](screenshots/31-generate-events.png) | ![Generate Events opened: rejected share and scenario buttons](screenshots/32-generate-events-open.png) |
-| ![Generate Events dragged over the diagram and resized](screenshots/33-generate-events-moved.png) | |
+| ![Generate Events dragged over the diagram](screenshots/33-generate-events-moved.png) | |
 | ![Live flow before cleaning broker 1](screenshots/13-clean-broker-before.png) | ![After cleaning broker 1: P2 and P3 at 0](screenshots/15-clean-broker-done.png) |

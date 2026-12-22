@@ -19,7 +19,6 @@ All screenshots from the `screenshots/` folder, in file order.
 - [Consumers](#consumers)
 - [Sidebar overview](#sidebar-overview)
 - [Topbar](#topbar)
-- [Topbar light](#topbar-light)
 - [Flow consumer rate before](#flow-consumer-rate-before)
 - [Flow consumer rate after](#flow-consumer-rate-after)
 - [Flow app producers](#flow-app-producers)
@@ -29,7 +28,6 @@ All screenshots from the `screenshots/` folder, in file order.
 - [Settings sign in details](#settings-sign-in-details)
 - [Profile menu](#profile-menu)
 - [Live flow chain](#live-flow-chain)
-- [Live flow chain light](#live-flow-chain-light)
 
 ## Topics messages
 
@@ -99,10 +97,6 @@ All screenshots from the `screenshots/` folder, in file order.
 
 ![Topbar](screenshots/19-topbar.png)
 
-## Topbar light
-
-![Topbar light](screenshots/20-topbar-light.png)
-
 ## Flow consumer rate before
 
 ![Flow consumer rate before](screenshots/21-flow-consumer-rate-before.png)
@@ -138,10 +132,6 @@ All screenshots from the `screenshots/` folder, in file order.
 ## Live flow chain
 
 ![Live flow chain](screenshots/29-live-flow-chain.png)
-
-## Live flow chain light
-
-![Live flow chain light](screenshots/30-live-flow-chain-light.png)
 
 ## About
 
