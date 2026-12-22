@@ -1,75 +1,9 @@
 /* ============================================================
    Hawkeye — design tokens (same system as Red Skull)
-   Charcoal surfaces, violet accent; status colours kept apart
-   from the brand colour (failing = coral, accent = violet).
+   Light only: soft grey surfaces, ocean-blue accent, deeper
+   status colours for contrast.
    ============================================================ */
 :root {
-  --bg: #0b0b0e;
-  --rail: #0f0f13;
-  --card: #141419;
-  --card2: #1a1a20;
-  --raise: #202028;
-  --line: #26262f;
-  --line-soft: #1d1d24;
-  --text: #ececf1;
-  --text2: #c4c4ce;
-  --muted: #84848f;
-  --faint: #5a5a66;
-
-  --accent: #48cae4;
-  --login-glow-1: rgba(0, 180, 216, .2);
-  --login-glow-2: rgba(0, 119, 182, .12);
-  --login-grid: rgba(255, 255, 255, .025);
-  --login-card-bg: rgba(20, 20, 25, .88);
-  --accent-strong: #00b4d8;
-  --on-accent: #02303f;
-  --accent-soft: rgba(72, 202, 228, .12);
-  --accent-line: rgba(72, 202, 228, .45);
-
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --bad: #fb7185;
-  --idle: #94a3b8;
-
-  --heading: #ffffff;
-  --accent-text: #90e0ef;
-  --ok-fg: #6ee7b7;
-  --warn-fg: #fcd34d;
-  --bad-fg: #fda4af;
-  --idle-fg: #cbd5e1;
-  --line-hover: #3a3a46;
-  --hover-tint: rgba(255, 255, 255, .025);
-  --hover-tint-strong: rgba(255, 255, 255, .035);
-  --primary-glow: rgba(0, 180, 216, .55);
-  --shadow: rgba(0, 0, 0, .5);
-  --shadow-strong: rgba(0, 0, 0, .8);
-  --backdrop: rgba(5, 5, 8, .7);
-
-  --code-bg: #07070a;
-  --code-text: #d4d4dc;
-  --json-key: #c4b5fd;
-  --json-str: #86efac;
-  --json-num: #fcd34d;
-  --json-lit: #f9a8d4;
-  --mark-bg: rgba(72, 202, 228, .38);
-  --mark-text: #ffffff;
-
-  --scroll-thumb: #2a2a33;
-  --scroll-thumb-hover: #3a3a46;
-
-  --radius: 10px;
-  /* JetBrains Mono everywhere: bundled (@fontsource-variable/jetbrains-mono), so it looks the same on every machine. */
-  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--text);
-  background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-}
-
-/* ---- light theme: same roles, soft grey (not pure white) surfaces, deeper status colours for contrast ---- */
-:root[data-theme='light'] {
   --bg: #cfd3da;
   --rail: #d6dae0;
   --card: #dde0e5;
@@ -81,7 +15,6 @@
   --text2: #3a3d47;
   --muted: #585b66;
   --faint: #737783;
-
   --accent: #0096c7;
   --login-glow-1: rgba(0, 150, 199, .14);
   --login-glow-2: rgba(72, 202, 228, .10);
@@ -91,12 +24,10 @@
   --on-accent: #ffffff;
   --accent-soft: rgba(0, 150, 199, .09);
   --accent-line: rgba(0, 150, 199, .4);
-
   --ok: #059669;
   --warn: #d97706;
   --bad: #e11d48;
   --idle: #94a3b8;
-
   --heading: #17181d;
   --accent-text: #0077b6;
   --ok-fg: #047857;
@@ -110,7 +41,6 @@
   --shadow: rgba(15, 15, 25, .18);
   --shadow-strong: rgba(15, 15, 25, .22);
   --backdrop: rgba(30, 30, 40, .35);
-
   --code-bg: #d9dce2;
   --code-text: #2b2d35;
   --json-key: #6d28d9;
@@ -119,19 +49,18 @@
   --json-lit: #be185d;
   --mark-bg: rgba(0, 150, 199, .22);
   --mark-text: #17181d;
-
   --scroll-thumb: #aeb3bd;
   --scroll-thumb-hover: #969ba6;
-
+  --radius: 10px;
+  /* JetBrains Mono everywhere: bundled (@fontsource-variable/jetbrains-mono), so it looks the same on every machine. */
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
   color-scheme: light;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
 }
-
-/* ---- theme switch ---- */
-.theme-switch { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; }
-.theme-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; background: none; padding: 5px 8px; font-size: 12px; color: var(--muted); border-radius: 6px; }
-.theme-switch button:hover:not(:disabled) { background: var(--card2); border-color: transparent; color: var(--text); }
-.theme-switch button.on { background: var(--card); border-color: var(--line); color: var(--heading); box-shadow: 0 1px 2px var(--shadow); }
-html.theme-switching, html.theme-switching * { transition: background-color .25s, border-color .25s, color .25s !important; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -162,7 +91,7 @@ button.danger-solid { background: #e11d48; border-color: #e11d48; color: #fff; f
 button.danger-solid:hover:not(:disabled) { background: #be123c; border-color: #be123c; color: #fff; }
 button.danger-solid:disabled { opacity: 1; background: transparent; color: var(--bad-fg); border-color: rgba(225, 29, 72, .45); border-style: dashed; font-weight: 500; }
 
-select, input[type=text], input[type=number], input[type=datetime-local], input:not([type]), textarea {
+select, input[type=text], input[type=password], input[type=number], input[type=datetime-local], input:not([type]), textarea {
   background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; outline: none; transition: border-color .12s;
 }
 select:focus, input:focus, textarea:focus { border-color: var(--accent-line); }
@@ -651,9 +580,7 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 .flow-btn.danger:hover text { fill: var(--bad-fg); }
 .flow-btn:focus { outline: none; }
 
-
 /* Sign-in, settings and the session (ported from Red Skull). */
-.login-theme { position: absolute; top: 18px; right: 18px; width: 180px; z-index: 1; }
 .avatar {
   flex: none; width: 32px; height: 32px; border-radius: 9px;
   display: grid; place-items: center; font-weight: 700; font-size: 14px;
@@ -669,15 +596,13 @@ input[aria-invalid='true'] { border-color: rgba(251, 113, 133, .6); }
 /* A failed sign-in attempt since the previous login: an amber dot on the avatar. */
 .avatar-alert { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg); }
 
-/* Profile menu, top right: who is signed in, theme, Settings, Sign out. */
+/* Profile menu, top right: who is signed in, Settings, Sign out. */
 .user-menu { position: relative; flex: none; }
 .user-menu-panel {
   position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; width: 300px;
   display: flex; flex-direction: column; gap: 12px; padding: 14px;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px var(--shadow);
 }
-.user-menu-section { display: flex; flex-direction: column; gap: 6px; }
-.user-menu-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
 .user-menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .user-menu-actions button { padding: 7px 8px; font-size: 12px; color: var(--text2); }
 .sb-alert { font-size: 11.5px; color: var(--warn-fg); background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .25); border-radius: 7px; padding: 6px 8px; }

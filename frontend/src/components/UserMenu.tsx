@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Me } from '../api'
-import { ThemeSwitch } from '../theme'
 import SettingsDialog from './SettingsDialog'
 
 /**
@@ -74,10 +73,6 @@ export default function UserMenu({ me, onSignOut }: { me: Me; onSignOut: () => v
             </button>
           )}
 
-          <div className="user-menu-section">
-            <span className="user-menu-label">Theme</span>
-            <ThemeSwitch />
-          </div>
 
           <div className="user-menu-actions">
             <button role="menuitem" onClick={settings}>

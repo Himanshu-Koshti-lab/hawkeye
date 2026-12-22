@@ -68,7 +68,7 @@ function initials(name: string) {
 
 /**
  * Left rail: brand, cluster switcher, views grouped as Overview / Kafka management / Producer / Consumer. The signed-in
- * user, theme and sign-out are in the profile menu at the top right (UserMenu). Collapses to an icon rail (button or the [ key); the choice is kept in
+ * user, settings and sign-out are in the profile menu at the top right (UserMenu). Collapses to an icon rail (button or the [ key); the choice is kept in
  * this browser. Collapsed, every item keeps its name as a tooltip.
  */
 export default function Sidebar({ clusters, current, health, onPick, onAdd, view, onView }: Props) {
