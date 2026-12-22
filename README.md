@@ -12,7 +12,7 @@ in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 |---|---|
 | ![About: what Hawkeye is and how to connect your app](docs/screenshots/34-about.png) | ![The moving diagram of the messages between your app and Hawkeye](docs/screenshots/35-about-flow.gif) |
 
-See all 27 screenshots on one page: [docs/screenshots.md](docs/screenshots.md).
+See all 28 screenshots on one page: [docs/screenshots.md](docs/screenshots.md).
 
 ## Features
 
