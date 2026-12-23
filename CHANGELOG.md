@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+### Changed
+- **Bolder text.** The base font weight is 500 instead of 400, so body text no longer looks faint.
+
 ## 1.4.0 — 2026-12-22
 ### Added
 - **About** (`ⓘ About` at the top right, `#about`): how an app shows up in Hawkeye. A moving diagram plays the messages
