@@ -4,6 +4,10 @@ A Kafka console: connect to clusters, look at brokers, create and manage topics,
 in a topic. A React UI on a Spring Boot 4 backend, in the same style as
 [Red Skull](https://github.com/Himanshu-Koshti-lab/red-skull).
 
+**Watch the video** (74 seconds, with sound):
+
+https://github.com/user-attachments/assets/4fb30935-0a95-41c7-8912-dfbfc4eeaa97
+
 ![Topics and messages](docs/screenshots/01-topics-messages.png)
 
 **ⓘ About** (top right, or `#about`) shows how an app shows up in Hawkeye: a moving diagram of who talks to whom, the steps with copyable snippets, code examples and how each call is secured.
